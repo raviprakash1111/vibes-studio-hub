@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/sonner";
+import { Layout } from "@/components/Layout";
 import {
   Outlet,
   Link,
@@ -72,11 +74,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "VIBES STUDIO — Dance Studio Manager" },
+      { name: "description", content: "Manage students, admissions, bills and income for VIBES STUDIO." },
+      { name: "author", content: "VIBES STUDIO" },
+      { property: "og:title", content: "VIBES STUDIO" },
+      { property: "og:description", content: "Dance studio management." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
@@ -113,7 +115,8 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <Layout />
+      <Toaster />
     </QueryClientProvider>
   );
 }
