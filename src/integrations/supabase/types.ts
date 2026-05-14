@@ -14,7 +14,95 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      bills: {
+        Row: {
+          amount: number
+          bill_month: string
+          created_at: string
+          id: string
+          notes: string | null
+          payment_date: string
+          payment_mode: string
+          student_id: string
+        }
+        Insert: {
+          amount: number
+          bill_month: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          payment_date?: string
+          payment_mode?: string
+          student_id: string
+        }
+        Update: {
+          amount?: number
+          bill_month?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          payment_date?: string
+          payment_mode?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bills_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      students: {
+        Row: {
+          admission_fee: number
+          admission_paid: boolean
+          age: number | null
+          batch: string | null
+          created_at: string
+          id: string
+          joining_date: string
+          monthly_fee: number
+          name: string
+          notes: string | null
+          phone: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          admission_fee?: number
+          admission_paid?: boolean
+          age?: number | null
+          batch?: string | null
+          created_at?: string
+          id?: string
+          joining_date?: string
+          monthly_fee?: number
+          name: string
+          notes?: string | null
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admission_fee?: number
+          admission_paid?: boolean
+          age?: number | null
+          batch?: string | null
+          created_at?: string
+          id?: string
+          joining_date?: string
+          monthly_fee?: number
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
