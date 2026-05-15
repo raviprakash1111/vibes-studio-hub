@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StudentsIndexRouteImport } from './routes/students.index'
+import { Route as IncomeIndexRouteImport } from './routes/income.index'
 import { Route as BillsIndexRouteImport } from './routes/bills.index'
 import { Route as StudentsNewRouteImport } from './routes/students.new'
 import { Route as StudentsIdRouteImport } from './routes/students.$id'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const StudentsIndexRoute = StudentsIndexRouteImport.update({
   id: '/students/',
   path: '/students/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IncomeIndexRoute = IncomeIndexRouteImport.update({
+  id: '/income/',
+  path: '/income/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillsIndexRoute = BillsIndexRouteImport.update({
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills/': typeof BillsIndexRoute
+  '/income/': typeof IncomeIndexRoute
   '/students/': typeof StudentsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills': typeof BillsIndexRoute
+  '/income': typeof IncomeIndexRoute
   '/students': typeof StudentsIndexRoute
 }
 export interface FileRoutesById {
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills/': typeof BillsIndexRoute
+  '/income/': typeof IncomeIndexRoute
   '/students/': typeof StudentsIndexRoute
 }
 export interface FileRouteTypes {
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/students/$id'
     | '/students/new'
     | '/bills/'
+    | '/income/'
     | '/students/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/students/$id'
     | '/students/new'
     | '/bills'
+    | '/income'
     | '/students'
   id:
     | '__root__'
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/students/$id'
     | '/students/new'
     | '/bills/'
+    | '/income/'
     | '/students/'
   fileRoutesById: FileRoutesById
 }
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   StudentsIdRoute: typeof StudentsIdRoute
   StudentsNewRoute: typeof StudentsNewRoute
   BillsIndexRoute: typeof BillsIndexRoute
+  IncomeIndexRoute: typeof IncomeIndexRoute
   StudentsIndexRoute: typeof StudentsIndexRoute
 }
 
@@ -122,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/students'
       fullPath: '/students/'
       preLoaderRoute: typeof StudentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/income/': {
+      id: '/income/'
+      path: '/income'
+      fullPath: '/income/'
+      preLoaderRoute: typeof IncomeIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bills/': {
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   StudentsIdRoute: StudentsIdRoute,
   StudentsNewRoute: StudentsNewRoute,
   BillsIndexRoute: BillsIndexRoute,
+  IncomeIndexRoute: IncomeIndexRoute,
   StudentsIndexRoute: StudentsIndexRoute,
 }
 export const routeTree = rootRouteImport
