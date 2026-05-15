@@ -34,10 +34,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { formatINR, monthLabel, currentMonth } from "@/lib/format";
 import { toast } from "sonner";
 import { StudentForm } from "@/components/StudentForm";
+import { downloadReceiptPDF } from "@/lib/pdf";
+import { computeDues } from "@/lib/dues";
 
 export const Route = createFileRoute("/students/$id")({
   component: StudentDetail,
@@ -103,6 +105,7 @@ function StudentDetail() {
   if (!student) return <div className="p-8 text-muted-foreground">Student not found.</div>;
 
   const totalPaid = bills.reduce((s: number, b: any) => s + Number(b.amount), 0);
+  const dues = computeDues(student as any, bills as any);
 
   if (editing) {
     return (
@@ -158,7 +161,10 @@ function StudentDetail() {
       <div className="grid md:grid-cols-3 gap-4">
         <Stat label="Monthly Fee" value={formatINR(Number(student.monthly_fee))} />
         <Stat label="Total Paid" value={formatINR(totalPaid)} />
-        <Stat label="Bills" value={String(bills.length)} />
+        <Stat
+          label={dues.unpaidCount > 0 ? `${dues.unpaidCount} Months Due` : "Up to date"}
+          value={dues.unpaidCount > 0 ? formatINR(dues.unpaidAmount) : "✓"}
+        />
       </div>
 
       <Card className="p-5 space-y-4">
@@ -196,6 +202,30 @@ function StudentDetail() {
 
       <Card className="p-5">
         <div className="flex items-center justify-between mb-4">
+          <h2 className="font-semibold">Monthly Status</h2>
+          <span className="text-xs text-muted-foreground">From joining to today</span>
+        </div>
+        {dues.months.length === 0 ? (
+          <div className="text-sm text-muted-foreground">No months tracked yet.</div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            {dues.months.map((m) => (
+              <div
+                key={m.month}
+                className={`rounded-md border p-2 text-sm flex items-center justify-between ${
+                  m.paid ? "bg-emerald-50 border-emerald-200" : "bg-rose-50 border-rose-200"
+                }`}
+              >
+                <span>{monthLabel(m.month)}</span>
+                <Badge variant={m.paid ? "default" : "destructive"}>{m.paid ? "Paid" : "Due"}</Badge>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="p-5">
+        <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold">Bill / Payment History</h2>
           <AddBillDialog studentId={id} defaultAmount={Number(student.monthly_fee)} />
         </div>
@@ -215,6 +245,14 @@ function StudentDetail() {
                 <div className="flex items-center gap-3 shrink-0">
                   <Badge variant="outline">{b.payment_mode}</Badge>
                   <div className="font-semibold">{formatINR(Number(b.amount))}</div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    title="Download receipt PDF"
+                    onClick={() => downloadReceiptPDF({ ...b, students: { name: student.name, batch: student.batch } }, student.name)}
+                  >
+                    <Download className="w-4 h-4" />
+                  </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button size="icon" variant="ghost">
