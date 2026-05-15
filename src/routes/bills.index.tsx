@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -17,9 +20,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Download, Plus, Search, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { toast } from "sonner";
+import { downloadReceiptPDF } from "@/lib/pdf";
 
 export const Route = createFileRoute("/bills/")({
   component: BillsList,
@@ -29,6 +33,11 @@ export const Route = createFileRoute("/bills/")({
 function BillsList() {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
+  const [studentFilter, setStudentFilter] = useState("all");
+  const [monthFilter, setMonthFilter] = useState("all");
+  const [modeFilter, setModeFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("date_desc");
+
   const { data: bills = [] } = useQuery({
     queryKey: ["bills"],
     queryFn: async () => {
@@ -40,17 +49,52 @@ function BillsList() {
     },
   });
 
-  const filtered = useMemo(
-    () =>
-      bills.filter((b: any) =>
-        [b.students?.name, b.students?.batch, b.bill_month, b.payment_mode]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(q.toLowerCase())
-      ),
-    [bills, q]
-  );
+  const studentOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    (bills as any[]).forEach((b) => {
+      if (b.student_id && b.students?.name) map.set(b.student_id, b.students.name);
+    });
+    return Array.from(map, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [bills]);
+
+  const monthOptions = useMemo(() => {
+    const set = new Set<string>();
+    (bills as any[]).forEach((b) => b.bill_month && set.add(b.bill_month));
+    return Array.from(set).sort().reverse();
+  }, [bills]);
+
+  const modeOptions = useMemo(() => {
+    const set = new Set<string>();
+    (bills as any[]).forEach((b) => b.payment_mode && set.add(b.payment_mode));
+    return Array.from(set).sort();
+  }, [bills]);
+
+  const filtered = useMemo(() => {
+    let list = (bills as any[]).filter((b) => {
+      if (studentFilter !== "all" && b.student_id !== studentFilter) return false;
+      if (monthFilter !== "all" && b.bill_month !== monthFilter) return false;
+      if (modeFilter !== "all" && b.payment_mode !== modeFilter) return false;
+      if (q) {
+        const hay = [b.students?.name, b.students?.batch, b.bill_month, b.payment_mode]
+          .filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(q.toLowerCase())) return false;
+      }
+      return true;
+    });
+    list = [...list].sort((a, b) => {
+      switch (sortBy) {
+        case "date_asc": return a.payment_date.localeCompare(b.payment_date);
+        case "date_desc": return b.payment_date.localeCompare(a.payment_date);
+        case "month_asc": return a.bill_month.localeCompare(b.bill_month);
+        case "month_desc": return b.bill_month.localeCompare(a.bill_month);
+        case "amount_desc": return Number(b.amount) - Number(a.amount);
+        case "amount_asc": return Number(a.amount) - Number(b.amount);
+        case "student": return (a.students?.name || "").localeCompare(b.students?.name || "");
+        default: return 0;
+      }
+    });
+    return list;
+  }, [bills, q, studentFilter, monthFilter, modeFilter, sortBy]);
 
   const total = filtered.reduce((s: number, b: any) => s + Number(b.amount), 0);
 
@@ -80,6 +124,42 @@ function BillsList() {
         <Input className="pl-9" placeholder="Search by student, month, payment mode…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <Select value={studentFilter} onValueChange={setStudentFilter}>
+          <SelectTrigger><SelectValue placeholder="Student" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All students</SelectItem>
+            {studentOptions.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={monthFilter} onValueChange={setMonthFilter}>
+          <SelectTrigger><SelectValue placeholder="Bill month" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All months</SelectItem>
+            {monthOptions.map((m) => <SelectItem key={m} value={m}>{monthLabel(m)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={modeFilter} onValueChange={setModeFilter}>
+          <SelectTrigger><SelectValue placeholder="Mode" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All modes</SelectItem>
+            {modeOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date_desc">Newest payment</SelectItem>
+            <SelectItem value="date_asc">Oldest payment</SelectItem>
+            <SelectItem value="month_desc">Bill month ↓</SelectItem>
+            <SelectItem value="month_asc">Bill month ↑</SelectItem>
+            <SelectItem value="amount_desc">Amount high→low</SelectItem>
+            <SelectItem value="amount_asc">Amount low→high</SelectItem>
+            <SelectItem value="student">Student A→Z</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <div className="text-sm text-muted-foreground">
         Showing {filtered.length} bills · Total <span className="font-semibold text-foreground">{formatINR(total)}</span>
       </div>
@@ -100,6 +180,14 @@ function BillsList() {
                 <div className="flex items-center gap-3 shrink-0">
                   <Badge variant="outline">{b.payment_mode}</Badge>
                   <div className="font-semibold">{formatINR(Number(b.amount))}</div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    title="Download receipt PDF"
+                    onClick={() => downloadReceiptPDF(b, b.students?.name)}
+                  >
+                    <Download className="w-4 h-4" />
+                  </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button size="icon" variant="ghost"><Trash2 className="w-4 h-4 text-destructive" /></Button>
