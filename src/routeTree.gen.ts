@@ -17,6 +17,7 @@ import { Route as BillsIndexRouteImport } from './routes/bills.index'
 import { Route as StudentsNewRouteImport } from './routes/students.new'
 import { Route as StudentsIdRouteImport } from './routes/students.$id'
 import { Route as BillsNewRouteImport } from './routes/bills.new'
+import { Route as BillsBulkRouteImport } from './routes/bills.bulk'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,9 +59,15 @@ const BillsNewRoute = BillsNewRouteImport.update({
   path: '/bills/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BillsBulkRoute = BillsBulkRouteImport.update({
+  id: '/bills/bulk',
+  path: '/bills/bulk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bills/bulk': typeof BillsBulkRoute
   '/bills/new': typeof BillsNewRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
@@ -71,6 +78,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bills/bulk': typeof BillsBulkRoute
   '/bills/new': typeof BillsNewRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
@@ -82,6 +90,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bills/bulk': typeof BillsBulkRoute
   '/bills/new': typeof BillsNewRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
@@ -94,6 +103,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/bills/bulk'
     | '/bills/new'
     | '/students/$id'
     | '/students/new'
@@ -104,6 +114,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/bills/bulk'
     | '/bills/new'
     | '/students/$id'
     | '/students/new'
@@ -114,6 +125,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/bills/bulk'
     | '/bills/new'
     | '/students/$id'
     | '/students/new'
@@ -125,6 +137,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BillsBulkRoute: typeof BillsBulkRoute
   BillsNewRoute: typeof BillsNewRoute
   StudentsIdRoute: typeof StudentsIdRoute
   StudentsNewRoute: typeof StudentsNewRoute
@@ -192,11 +205,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BillsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bills/bulk': {
+      id: '/bills/bulk'
+      path: '/bills/bulk'
+      fullPath: '/bills/bulk'
+      preLoaderRoute: typeof BillsBulkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BillsBulkRoute: BillsBulkRoute,
   BillsNewRoute: BillsNewRoute,
   StudentsIdRoute: StudentsIdRoute,
   StudentsNewRoute: StudentsNewRoute,
