@@ -12,7 +12,7 @@ type Bill = {
   students?: { name?: string; batch?: string } | null;
 };
 
-export function downloadReceiptPDF(bill: Bill, studentName?: string) {
+function buildReceiptDoc(bill: Bill, studentName?: string) {
   const doc = new jsPDF({ unit: "pt", format: "a5" });
   const w = doc.internal.pageSize.getWidth();
 
@@ -61,8 +61,77 @@ export function downloadReceiptPDF(bill: Bill, studentName?: string) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.text("Thank you for being part of VIBES STUDIO!", w / 2, endY + 70, { align: "center" });
+  return doc;
+}
 
+export function downloadReceiptPDF(bill: Bill, studentName?: string) {
+  const doc = buildReceiptDoc(bill, studentName);
   doc.save(`receipt-${(studentName || "student").replace(/\s+/g, "_")}-${bill.bill_month}.pdf`);
+}
+
+export function getReceiptPDFDataUrl(bill: Bill, studentName?: string) {
+  const doc = buildReceiptDoc(bill, studentName);
+  return doc.output("datauristring");
+}
+
+export function downloadBillsCSV(rows: Bill[], filename = "vibes-bills.csv") {
+  const lines: string[] = [];
+  lines.push("VIBES STUDIO — Bills Export");
+  lines.push("");
+  lines.push("Student,Batch,Bill Month,Payment Date,Payment Mode,Amount (INR),Notes");
+  let total = 0;
+  for (const b of rows) {
+    const name = (b.students?.name || "").replace(/,/g, " ");
+    const batch = (b.students?.batch || "").replace(/,/g, " ");
+    const notes = (b.notes || "").replace(/[,\n\r]/g, " ");
+    total += Number(b.amount);
+    lines.push(`${name},${batch},${monthLabel(b.bill_month)},${b.payment_date},${b.payment_mode},${Number(b.amount)},${notes}`);
+  }
+  lines.push("");
+  lines.push(`Total,,,,,${total},`);
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function downloadBillsPDF(rows: Bill[], filterSummary: string, filename = "vibes-bills.pdf") {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const w = doc.internal.pageSize.getWidth();
+  doc.setFillColor(255, 107, 53);
+  doc.rect(0, 0, w, 60, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.text("VIBES STUDIO — Bills Report", w / 2, 38, { align: "center" });
+
+  doc.setTextColor(20, 20, 20);
+  doc.setFontSize(10);
+  doc.text(`Generated: ${new Date().toLocaleDateString()}`, 40, 80);
+  if (filterSummary) doc.text(`Filters: ${filterSummary}`, 40, 96);
+
+  const total = rows.reduce((s, b) => s + Number(b.amount), 0);
+  doc.setFont("helvetica", "bold");
+  doc.text(`Total: ${formatINR(total)}  ·  ${rows.length} bills`, w - 40, 80, { align: "right" });
+
+  autoTable(doc, {
+    startY: 110,
+    head: [["Student", "Month", "Paid On", "Mode", "Amount"]],
+    body: rows.map((b) => [
+      b.students?.name || "—",
+      monthLabel(b.bill_month),
+      b.payment_date,
+      b.payment_mode,
+      formatINR(Number(b.amount)),
+    ]),
+    headStyles: { fillColor: [247, 147, 30] },
+    styles: { fontSize: 10 },
+  });
+
+  doc.save(filename);
 }
 
 export function downloadIncomeCSV(

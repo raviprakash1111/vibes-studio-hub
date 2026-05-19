@@ -12,10 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StudentsIndexRouteImport } from './routes/students.index'
 import { Route as IncomeIndexRouteImport } from './routes/income.index'
+import { Route as DuesIndexRouteImport } from './routes/dues.index'
 import { Route as BillsIndexRouteImport } from './routes/bills.index'
 import { Route as StudentsNewRouteImport } from './routes/students.new'
 import { Route as StudentsIdRouteImport } from './routes/students.$id'
 import { Route as BillsNewRouteImport } from './routes/bills.new'
+import { Route as BillsBulkRouteImport } from './routes/bills.bulk'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,6 +32,11 @@ const StudentsIndexRoute = StudentsIndexRouteImport.update({
 const IncomeIndexRoute = IncomeIndexRouteImport.update({
   id: '/income/',
   path: '/income/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DuesIndexRoute = DuesIndexRouteImport.update({
+  id: '/dues/',
+  path: '/dues/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillsIndexRoute = BillsIndexRouteImport.update({
@@ -52,32 +59,43 @@ const BillsNewRoute = BillsNewRouteImport.update({
   path: '/bills/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BillsBulkRoute = BillsBulkRouteImport.update({
+  id: '/bills/bulk',
+  path: '/bills/bulk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bills/bulk': typeof BillsBulkRoute
   '/bills/new': typeof BillsNewRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills/': typeof BillsIndexRoute
+  '/dues/': typeof DuesIndexRoute
   '/income/': typeof IncomeIndexRoute
   '/students/': typeof StudentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bills/bulk': typeof BillsBulkRoute
   '/bills/new': typeof BillsNewRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills': typeof BillsIndexRoute
+  '/dues': typeof DuesIndexRoute
   '/income': typeof IncomeIndexRoute
   '/students': typeof StudentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bills/bulk': typeof BillsBulkRoute
   '/bills/new': typeof BillsNewRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills/': typeof BillsIndexRoute
+  '/dues/': typeof DuesIndexRoute
   '/income/': typeof IncomeIndexRoute
   '/students/': typeof StudentsIndexRoute
 }
@@ -85,38 +103,46 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/bills/bulk'
     | '/bills/new'
     | '/students/$id'
     | '/students/new'
     | '/bills/'
+    | '/dues/'
     | '/income/'
     | '/students/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/bills/bulk'
     | '/bills/new'
     | '/students/$id'
     | '/students/new'
     | '/bills'
+    | '/dues'
     | '/income'
     | '/students'
   id:
     | '__root__'
     | '/'
+    | '/bills/bulk'
     | '/bills/new'
     | '/students/$id'
     | '/students/new'
     | '/bills/'
+    | '/dues/'
     | '/income/'
     | '/students/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BillsBulkRoute: typeof BillsBulkRoute
   BillsNewRoute: typeof BillsNewRoute
   StudentsIdRoute: typeof StudentsIdRoute
   StudentsNewRoute: typeof StudentsNewRoute
   BillsIndexRoute: typeof BillsIndexRoute
+  DuesIndexRoute: typeof DuesIndexRoute
   IncomeIndexRoute: typeof IncomeIndexRoute
   StudentsIndexRoute: typeof StudentsIndexRoute
 }
@@ -142,6 +168,13 @@ declare module '@tanstack/react-router' {
       path: '/income'
       fullPath: '/income/'
       preLoaderRoute: typeof IncomeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dues/': {
+      id: '/dues/'
+      path: '/dues'
+      fullPath: '/dues/'
+      preLoaderRoute: typeof DuesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bills/': {
@@ -172,18 +205,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BillsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bills/bulk': {
+      id: '/bills/bulk'
+      path: '/bills/bulk'
+      fullPath: '/bills/bulk'
+      preLoaderRoute: typeof BillsBulkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BillsBulkRoute: BillsBulkRoute,
   BillsNewRoute: BillsNewRoute,
   StudentsIdRoute: StudentsIdRoute,
   StudentsNewRoute: StudentsNewRoute,
   BillsIndexRoute: BillsIndexRoute,
+  DuesIndexRoute: DuesIndexRoute,
   IncomeIndexRoute: IncomeIndexRoute,
   StudentsIndexRoute: StudentsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

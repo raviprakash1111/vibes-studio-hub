@@ -20,10 +20,22 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Download, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Layers, Plus, Search, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { toast } from "sonner";
-import { downloadReceiptPDF } from "@/lib/pdf";
+import {
+  downloadBillsCSV,
+  downloadBillsPDF,
+  downloadReceiptPDF,
+  getReceiptPDFDataUrl,
+} from "@/lib/pdf";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/bills/")({
   component: BillsList,
@@ -37,6 +49,11 @@ function BillsList() {
   const [monthFilter, setMonthFilter] = useState("all");
   const [modeFilter, setModeFilter] = useState("all");
   const [sortBy, setSortBy] = useState("date_desc");
+  const [previewBill, setPreviewBill] = useState<any | null>(null);
+  const previewUrl = useMemo(
+    () => (previewBill ? getReceiptPDFDataUrl(previewBill, previewBill.students?.name) : ""),
+    [previewBill]
+  );
 
   const { data: bills = [] } = useQuery({
     queryKey: ["bills"],
@@ -98,6 +115,18 @@ function BillsList() {
 
   const total = filtered.reduce((s: number, b: any) => s + Number(b.amount), 0);
 
+  const filterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (studentFilter !== "all") {
+      const s = studentOptions.find((x) => x.id === studentFilter);
+      parts.push(`Student: ${s?.name ?? studentFilter}`);
+    }
+    if (monthFilter !== "all") parts.push(`Month: ${monthLabel(monthFilter)}`);
+    if (modeFilter !== "all") parts.push(`Mode: ${modeFilter}`);
+    if (q) parts.push(`Search: "${q}"`);
+    return parts.length ? parts.join(" · ") : "All bills";
+  }, [studentFilter, monthFilter, modeFilter, q, studentOptions]);
+
   const del = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("bills").delete().eq("id", id);
@@ -114,9 +143,14 @@ function BillsList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="text-2xl font-bold">Bill Book</h1>
-        <Button asChild style={{ background: "var(--gradient-vibes)" }}>
-          <Link to="/bills/new"><Plus className="w-4 h-4 mr-1" /> New Bill</Link>
-        </Button>
+        <div className="flex gap-2 flex-wrap">
+          <Button asChild variant="outline">
+            <Link to="/bills/bulk"><Layers className="w-4 h-4 mr-1" /> Bulk Add</Link>
+          </Button>
+          <Button asChild style={{ background: "var(--gradient-vibes)" }}>
+            <Link to="/bills/new"><Plus className="w-4 h-4 mr-1" /> New Bill</Link>
+          </Button>
+        </div>
       </div>
 
       <div className="relative">
@@ -160,8 +194,28 @@ function BillsList() {
         </Select>
       </div>
 
-      <div className="text-sm text-muted-foreground">
-        Showing {filtered.length} bills · Total <span className="font-semibold text-foreground">{formatINR(total)}</span>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="text-sm text-muted-foreground">
+          Showing {filtered.length} bills · Total <span className="font-semibold text-foreground">{formatINR(total)}</span>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={filtered.length === 0}
+            onClick={() => downloadBillsCSV(filtered)}
+          >
+            <Download className="w-4 h-4 mr-1" /> Export CSV
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={filtered.length === 0}
+            onClick={() => downloadBillsPDF(filtered, filterSummary)}
+          >
+            <FileText className="w-4 h-4 mr-1" /> Export PDF
+          </Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">
@@ -183,10 +237,10 @@ function BillsList() {
                   <Button
                     size="icon"
                     variant="ghost"
-                    title="Download receipt PDF"
-                    onClick={() => downloadReceiptPDF(b, b.students?.name)}
+                    title="Preview receipt"
+                    onClick={() => setPreviewBill(b)}
                   >
-                    <Download className="w-4 h-4" />
+                    <Eye className="w-4 h-4" />
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
@@ -209,6 +263,41 @@ function BillsList() {
           </div>
         )}
       </Card>
+
+      <Dialog open={!!previewBill} onOpenChange={(o) => !o && setPreviewBill(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Receipt Preview</DialogTitle>
+          </DialogHeader>
+          {previewBill && (
+            <div className="space-y-3">
+              <iframe
+                title="Receipt preview"
+                src={previewUrl}
+                className="w-full h-[60vh] rounded border bg-white"
+              />
+              <div className="text-sm text-muted-foreground">
+                {previewBill.students?.name} · {monthLabel(previewBill.bill_month)} ·{" "}
+                {formatINR(Number(previewBill.amount))}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPreviewBill(null)}>Close</Button>
+            <Button
+              style={{ background: "var(--gradient-vibes)" }}
+              onClick={() => {
+                if (previewBill) {
+                  downloadReceiptPDF(previewBill, previewBill.students?.name);
+                  toast.success("Receipt downloaded");
+                }
+              }}
+            >
+              <Download className="w-4 h-4 mr-1" /> Download PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
