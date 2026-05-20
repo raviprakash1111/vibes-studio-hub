@@ -74,6 +74,11 @@ export function getReceiptPDFDataUrl(bill: Bill, studentName?: string) {
   return doc.output("datauristring");
 }
 
+export function getReceiptPDFBlob(bill: Bill, studentName?: string): Blob {
+  const doc = buildReceiptDoc(bill, studentName);
+  return doc.output("blob");
+}
+
 export function downloadBillsCSV(rows: Bill[], filename = "vibes-bills.csv") {
   const lines: string[] = [];
   lines.push("VIBES STUDIO — Bills Export");

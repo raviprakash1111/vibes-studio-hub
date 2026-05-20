@@ -87,6 +87,9 @@ function BulkBill() {
     mutationFn: async () => {
       if (selected.size === 0) throw new Error("Select at least one student");
       if (!billMonth) throw new Error("Pick a bill month");
+      if (!paymentMode) throw new Error("Pick a payment mode");
+      if (!useStudentFee && (!amount || amount <= 0))
+        throw new Error("Enter a valid amount");
       const rows = Array.from(selected).map((id) => {
         const s = (students as any[]).find((x) => x.id === id);
         const amt = useStudentFee ? Number(s?.monthly_fee || 0) : Number(amount || 0);
@@ -112,6 +115,19 @@ function BulkBill() {
     onError: (e: any) => toast.error(e.message ?? "Failed"),
   });
 
+  const amountValid = useStudentFee || (amount > 0);
+  const canSubmit =
+    selected.size > 0 && !!billMonth && !!paymentMode && amountValid && !save.isPending;
+  const blockingReason = !billMonth
+    ? "Pick a bill month"
+    : !paymentMode
+    ? "Pick a payment mode"
+    : !amountValid
+    ? "Enter an amount (or use student fee)"
+    : selected.size === 0
+    ? "Select at least one student"
+    : "";
+
   return (
     <div className="space-y-4 max-w-3xl">
       <Link to="/bills" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
@@ -122,15 +138,21 @@ function BulkBill() {
       <Card className="p-5 space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label className="mb-1.5 block">Bill Month</Label>
-            <Input type="month" value={billMonth} onChange={(e) => setBillMonth(e.target.value)} />
+            <Label className="mb-1.5 block">Bill Month <span className="text-destructive">*</span></Label>
+            <Input
+              type="month"
+              required
+              value={billMonth}
+              onChange={(e) => setBillMonth(e.target.value)}
+              aria-invalid={!billMonth}
+            />
           </div>
           <div>
             <Label className="mb-1.5 block">Payment Date</Label>
             <Input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
           </div>
           <div>
-            <Label className="mb-1.5 block">Payment Mode</Label>
+            <Label className="mb-1.5 block">Payment Mode <span className="text-destructive">*</span></Label>
             <Select value={paymentMode} onValueChange={setPaymentMode}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -142,12 +164,17 @@ function BulkBill() {
             </Select>
           </div>
           <div>
-            <Label className="mb-1.5 block">Amount (₹)</Label>
+            <Label className="mb-1.5 block">
+              Amount (₹) {!useStudentFee && <span className="text-destructive">*</span>}
+            </Label>
             <Input
               type="number"
+              min={0}
               value={amount}
               disabled={useStudentFee}
               onChange={(e) => setAmount(Number(e.target.value || 0))}
+              aria-invalid={!amountValid}
+              placeholder={useStudentFee ? "Using each student's fee" : "Enter amount"}
             />
           </div>
         </div>
@@ -199,15 +226,20 @@ function BulkBill() {
 
       <Card className="p-4 flex items-center justify-between gap-3 flex-wrap">
         <div className="text-sm">
-          <span className="text-muted-foreground">Total to add:</span>{" "}
-          <span className="font-bold">{formatINR(totalPreview)}</span>{" "}
-          <span className="text-muted-foreground">across {selected.size} students</span>
+          <div>
+            <span className="text-muted-foreground">Total to add:</span>{" "}
+            <span className="font-bold">{formatINR(totalPreview)}</span>{" "}
+            <span className="text-muted-foreground">across {selected.size} students</span>
+          </div>
+          {blockingReason && (
+            <div className="text-xs text-destructive mt-1">{blockingReason}</div>
+          )}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => navigate({ to: "/bills" })}>Cancel</Button>
           <Button
             onClick={() => save.mutate()}
-            disabled={save.isPending || selected.size === 0}
+            disabled={!canSubmit}
             style={{ background: "var(--gradient-vibes)" }}
           >
             {save.isPending ? "Adding…" : `Add ${selected.size} Bills`}
