@@ -20,13 +20,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Download, Eye, FileText, Layers, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Layers, Mail, Plus, Search, Share2, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { toast } from "sonner";
 import {
   downloadBillsCSV,
   downloadBillsPDF,
   downloadReceiptPDF,
+  getReceiptPDFBlob,
   getReceiptPDFDataUrl,
 } from "@/lib/pdf";
 import {
@@ -50,6 +51,7 @@ function BillsList() {
   const [modeFilter, setModeFilter] = useState("all");
   const [sortBy, setSortBy] = useState("date_desc");
   const [previewBill, setPreviewBill] = useState<any | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
   const previewUrl = useMemo(
     () => (previewBill ? getReceiptPDFDataUrl(previewBill, previewBill.students?.name) : ""),
     [previewBill]
@@ -264,7 +266,15 @@ function BillsList() {
         )}
       </Card>
 
-      <Dialog open={!!previewBill} onOpenChange={(o) => !o && setPreviewBill(null)}>
+      <Dialog
+        open={!!previewBill}
+        onOpenChange={(o) => {
+          if (!o) {
+            setPreviewBill(null);
+            setDownloaded(false);
+          }
+        }}
+      >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Receipt Preview</DialogTitle>
@@ -280,15 +290,40 @@ function BillsList() {
                 {previewBill.students?.name} · {monthLabel(previewBill.bill_month)} ·{" "}
                 {formatINR(Number(previewBill.amount))}
               </div>
+              {downloaded && (
+                <div className="flex flex-wrap gap-2 pt-1 border-t pt-3">
+                  <div className="text-xs text-muted-foreground w-full mb-1">
+                    Share this receipt:
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => shareReceipt(previewBill)}>
+                    <Share2 className="w-4 h-4 mr-1" /> Share
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => emailReceipt(previewBill)}>
+                    <Mail className="w-4 h-4 mr-1" /> Email
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => copyReceiptSummary(previewBill)}>
+                    Copy link/summary
+                  </Button>
+                </div>
+              )}
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPreviewBill(null)}>Close</Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPreviewBill(null);
+                setDownloaded(false);
+              }}
+            >
+              Close
+            </Button>
             <Button
               style={{ background: "var(--gradient-vibes)" }}
               onClick={() => {
                 if (previewBill) {
                   downloadReceiptPDF(previewBill, previewBill.students?.name);
+                  setDownloaded(true);
                   toast.success("Receipt downloaded");
                 }
               }}
@@ -300,4 +335,64 @@ function BillsList() {
       </Dialog>
     </div>
   );
+}
+
+function receiptSummary(bill: any) {
+  const name = bill.students?.name ?? "Student";
+  return (
+    `VIBES STUDIO — Payment Receipt\n` +
+    `Student: ${name}\n` +
+    `Month: ${monthLabel(bill.bill_month)}\n` +
+    `Amount: ${formatINR(Number(bill.amount))}\n` +
+    `Payment Date: ${bill.payment_date}\n` +
+    `Mode: ${bill.payment_mode}\n` +
+    `Receipt #: ${String(bill.id).slice(0, 8).toUpperCase()}`
+  );
+}
+
+async function shareReceipt(bill: any) {
+  const name = bill.students?.name ?? "student";
+  const filename = `receipt-${String(name).replace(/\s+/g, "_")}-${bill.bill_month}.pdf`;
+  const text = receiptSummary(bill);
+  try {
+    const blob = getReceiptPDFBlob(bill, bill.students?.name);
+    const file = new File([blob], filename, { type: "application/pdf" });
+    const navAny = navigator as any;
+    if (navAny.canShare && navAny.canShare({ files: [file] })) {
+      await navAny.share({
+        files: [file],
+        title: "VIBES STUDIO Receipt",
+        text,
+      });
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ title: "VIBES STUDIO Receipt", text });
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+    toast.success("Receipt summary copied — sharing not supported here");
+  } catch (e: any) {
+    if (e?.name !== "AbortError") toast.error("Could not share");
+  }
+}
+
+function emailReceipt(bill: any) {
+  const subject = encodeURIComponent(
+    `VIBES STUDIO Receipt — ${bill.students?.name ?? ""} (${monthLabel(bill.bill_month)})`
+  );
+  const body = encodeURIComponent(
+    `${receiptSummary(bill)}\n\nPlease find the receipt PDF attached.`
+  );
+  window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  toast.message("Attach the downloaded PDF in your email app");
+}
+
+async function copyReceiptSummary(bill: any) {
+  try {
+    await navigator.clipboard.writeText(receiptSummary(bill));
+    toast.success("Receipt summary copied");
+  } catch {
+    toast.error("Could not copy");
+  }
 }
