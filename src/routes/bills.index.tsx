@@ -401,10 +401,15 @@ function receiptSummary(bill: any) {
   );
 }
 
+function receiptLink(bill: any) {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  return `${origin}/receipts/${bill.id}`;
+}
+
 async function shareReceipt(bill: any) {
   const name = bill.students?.name ?? "student";
   const filename = `receipt-${String(name).replace(/\s+/g, "_")}-${bill.bill_month}.pdf`;
-  const text = receiptSummary(bill);
+  const text = `${receiptSummary(bill)}\n\nView online: ${receiptLink(bill)}`;
   try {
     const blob = getReceiptPDFBlob(bill, bill.students?.name);
     const file = new File([blob], filename, { type: "application/pdf" });
@@ -414,11 +419,12 @@ async function shareReceipt(bill: any) {
         files: [file],
         title: "VIBES STUDIO Receipt",
         text,
+        url: receiptLink(bill),
       });
       return;
     }
     if (navigator.share) {
-      await navigator.share({ title: "VIBES STUDIO Receipt", text });
+      await navigator.share({ title: "VIBES STUDIO Receipt", text, url: receiptLink(bill) });
       return;
     }
     await navigator.clipboard.writeText(text);
@@ -433,16 +439,16 @@ function emailReceipt(bill: any) {
     `VIBES STUDIO Receipt — ${bill.students?.name ?? ""} (${monthLabel(bill.bill_month)})`
   );
   const body = encodeURIComponent(
-    `${receiptSummary(bill)}\n\nPlease find the receipt PDF attached.`
+    `${receiptSummary(bill)}\n\nView online: ${receiptLink(bill)}\n\nPlease find the receipt PDF attached.`
   );
   window.location.href = `mailto:?subject=${subject}&body=${body}`;
   toast.message("Attach the downloaded PDF in your email app");
 }
 
-async function copyReceiptSummary(bill: any) {
+async function copyReceiptLink(bill: any) {
   try {
-    await navigator.clipboard.writeText(receiptSummary(bill));
-    toast.success("Receipt summary copied");
+    await navigator.clipboard.writeText(receiptLink(bill));
+    toast.success("Receipt link copied");
   } catch {
     toast.error("Could not copy");
   }
