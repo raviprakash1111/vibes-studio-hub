@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Download, Eye, FileText, Layers, Mail, Plus, Search, Share2, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Layers, Mail, Plus, Rows3, Rows4, Search, Share2, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { toast } from "sonner";
 import {
@@ -52,6 +52,12 @@ function BillsList() {
   const [sortBy, setSortBy] = useState("date_desc");
   const [previewBill, setPreviewBill] = useState<any | null>(null);
   const [downloaded, setDownloaded] = useState(false);
+  const [compact, setCompact] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("bills-compact") === "1";
+  });
+  const [page, setPage] = useState(1);
+  const pageSize = compact ? 50 : 25;
   const previewUrl = useMemo(
     () => (previewBill ? getReceiptPDFDataUrl(previewBill, previewBill.students?.name) : ""),
     [previewBill]
@@ -116,6 +122,14 @@ function BillsList() {
   }, [bills, q, studentFilter, monthFilter, modeFilter, sortBy]);
 
   const total = filtered.reduce((s: number, b: any) => s + Number(b.amount), 0);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pagedRows = useMemo(
+    () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filtered, currentPage, pageSize]
+  );
+  // Reset page when filters change
+  useMemo(() => { setPage(1); }, [q, studentFilter, monthFilter, modeFilter, sortBy, compact]);
 
   const filterSummary = useMemo(() => {
     const parts: string[] = [];
@@ -204,6 +218,19 @@ function BillsList() {
           <Button
             size="sm"
             variant="outline"
+            onClick={() => {
+              const next = !compact;
+              setCompact(next);
+              try { localStorage.setItem("bills-compact", next ? "1" : "0"); } catch {}
+            }}
+            title={compact ? "Switch to comfortable rows" : "Switch to compact rows"}
+          >
+            {compact ? <Rows4 className="w-4 h-4 mr-1" /> : <Rows3 className="w-4 h-4 mr-1" />}
+            {compact ? "Comfortable" : "Compact"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             disabled={filtered.length === 0}
             onClick={() => downloadBillsCSV(filtered)}
           >
@@ -225,19 +252,26 @@ function BillsList() {
           <div className="p-8 text-center text-muted-foreground">No bills found.</div>
         ) : (
           <div className="divide-y">
-            {filtered.map((b: any) => (
-              <div key={b.id} className="flex items-center justify-between gap-3 p-4">
+            {pagedRows.map((b: any) => (
+              <div key={b.id} className={`flex items-center justify-between gap-3 ${compact ? "py-1.5 px-3" : "p-4"}`}>
                 <div className="min-w-0">
-                  <div className="font-medium truncate">{b.students?.name ?? "—"}</div>
-                  <div className="text-xs text-muted-foreground truncate">
-                    {monthLabel(b.bill_month)} · paid on {b.payment_date}
-                  </div>
+                  <div className={`font-medium truncate ${compact ? "text-sm" : ""}`}>{b.students?.name ?? "—"}</div>
+                  {!compact && (
+                    <div className="text-xs text-muted-foreground truncate">
+                      {monthLabel(b.bill_month)} · paid on {b.payment_date}
+                    </div>
+                  )}
+                  {compact && (
+                    <div className="text-[11px] text-muted-foreground truncate">
+                      {monthLabel(b.bill_month)} · {b.payment_date}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <Badge variant="outline">{b.payment_mode}</Badge>
-                  <div className="font-semibold">{formatINR(Number(b.amount))}</div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge variant="outline" className={compact ? "text-[10px] py-0 px-1.5" : ""}>{b.payment_mode}</Badge>
+                  <div className={`font-semibold ${compact ? "text-sm" : ""}`}>{formatINR(Number(b.amount))}</div>
                   <Button
-                    size="icon"
+                    size={compact ? "sm" : "icon"}
                     variant="ghost"
                     title="Preview receipt"
                     onClick={() => setPreviewBill(b)}
@@ -246,7 +280,7 @@ function BillsList() {
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button size="icon" variant="ghost"><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                      <Button size={compact ? "sm" : "icon"} variant="ghost"><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
@@ -265,6 +299,18 @@ function BillsList() {
           </div>
         )}
       </Card>
+
+      {filtered.length > pageSize && (
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="text-xs text-muted-foreground">
+            Page {currentPage} of {pageCount} · {filtered.length} bills
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Prev</Button>
+            <Button size="sm" variant="outline" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</Button>
+          </div>
+        </div>
+      )}
 
       <Dialog
         open={!!previewBill}
@@ -301,8 +347,13 @@ function BillsList() {
                   <Button size="sm" variant="outline" onClick={() => emailReceipt(previewBill)}>
                     <Mail className="w-4 h-4 mr-1" /> Email
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => copyReceiptSummary(previewBill)}>
-                    Copy link/summary
+                  <Button size="sm" variant="outline" onClick={() => copyReceiptLink(previewBill)}>
+                    Copy link
+                  </Button>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to="/receipts/$id" params={{ id: previewBill.id }} target="_blank">
+                      Open link
+                    </Link>
                   </Button>
                 </div>
               )}
