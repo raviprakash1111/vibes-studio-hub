@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,26 @@ import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { AlertCircle, Bell, Plus, Search } from "lucide-react";
+import { AlertCircle, Bell, MessageCircle, Plus, Rows3, Rows4, Save, Search, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
+import { toast } from "sonner";
+
+type DuesPreset = {
+  name: string;
+  q: string;
+  batchFilter: string;
+  monthFilter: string;
+  sortBy: string;
+};
+const PRESETS_KEY = "dues-presets-v1";
+const loadPresets = (): DuesPreset[] => {
+  if (typeof window === "undefined") return [];
+  try { return JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]"); } catch { return []; }
+};
+const savePresets = (p: DuesPreset[]) => {
+  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(p)); } catch {}
+};
 
 export const Route = createFileRoute("/dues/")({
   component: Dues,
@@ -23,6 +40,13 @@ function Dues() {
   const [batchFilter, setBatchFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
   const [sortBy, setSortBy] = useState("amount_desc");
+  const [compact, setCompact] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("dues-compact") === "1";
+  });
+  const [page, setPage] = useState(1);
+  const [presets, setPresets] = useState<DuesPreset[]>(() => loadPresets());
+  const pageSize = compact ? 50 : 20;
 
   const { data: students = [] } = useQuery({
     queryKey: ["students"],
@@ -119,13 +143,108 @@ function Dues() {
   const totalDue = sortedRows.reduce((s, r) => s + r.unpaidAmount, 0);
   const totalUnpaidMonths = sortedRows.reduce((s, r) => s + r.unpaidCount, 0);
 
+  const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pagedRows = useMemo(
+    () => sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [sortedRows, currentPage, pageSize]
+  );
+  useEffect(() => { setPage(1); }, [q, batchFilter, monthFilter, sortBy, compact]);
+
+  const applyPreset = (name: string) => {
+    const p = presets.find((x) => x.name === name);
+    if (!p) return;
+    setQ(p.q); setBatchFilter(p.batchFilter); setMonthFilter(p.monthFilter); setSortBy(p.sortBy);
+    toast.success(`Loaded "${p.name}"`);
+  };
+  const saveCurrentAsPreset = () => {
+    const name = window.prompt("Name this preset (e.g. 'This month overdue')");
+    if (!name) return;
+    const next = [...presets.filter((p) => p.name !== name), { name, q, batchFilter, monthFilter, sortBy }];
+    setPresets(next); savePresets(next);
+    toast.success(`Saved "${name}"`);
+  };
+  const deletePreset = (name: string) => {
+    const next = presets.filter((p) => p.name !== name);
+    setPresets(next); savePresets(next);
+  };
+
+  const shareOverdueViaWhatsApp = () => {
+    if (monthFilter === "all" || overdueForMonth.length === 0) return;
+    const lines = overdueForMonth.map((r) => `• ${r.student.name} — ${formatINR(r.unpaidAmount)}`);
+    const msg =
+      `*VIBES STUDIO — Fee Reminder*\n` +
+      `Month: ${monthLabel(monthFilter)}\n` +
+      `Students with pending fees:\n${lines.join("\n")}\n\n` +
+      `Total due: ${formatINR(overdueForMonth.reduce((s, r) => s + r.unpaidAmount, 0))}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+  const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
+    const phone = String(r.student.phone || "").replace(/\D/g, "");
+    const monthTxt = monthFilter !== "all" ? monthLabel(monthFilter) : "your pending months";
+    const msg =
+      `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
+      `regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
+      `Please clear at your earliest convenience. Thank you!`;
+    const url = phone
+      ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank");
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <AlertCircle className="w-6 h-6 text-destructive" /> Overdue / Dues
         </h1>
+        <div className="flex gap-2 flex-wrap">
+          {monthFilter !== "all" && overdueForMonth.length > 0 && (
+            <Button
+              size="sm"
+              onClick={shareOverdueViaWhatsApp}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              <MessageCircle className="w-4 h-4 mr-1" /> WhatsApp all ({overdueForMonth.length})
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={saveCurrentAsPreset}>
+            <Save className="w-4 h-4 mr-1" /> Save preset
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const next = !compact;
+              setCompact(next);
+              try { localStorage.setItem("dues-compact", next ? "1" : "0"); } catch {}
+            }}
+          >
+            {compact ? <Rows4 className="w-4 h-4 mr-1" /> : <Rows3 className="w-4 h-4 mr-1" />}
+            {compact ? "Comfortable" : "Compact"}
+          </Button>
+        </div>
       </div>
+
+      {presets.length > 0 && (
+        <Card className="p-2 flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground ml-1">Presets:</span>
+          {presets.map((p) => (
+            <span key={p.name} className="inline-flex items-center gap-1 bg-muted rounded-full pl-3 pr-1 py-0.5">
+              <button className="text-xs font-medium hover:underline" onClick={() => applyPreset(p.name)}>
+                {p.name}
+              </button>
+              <button
+                className="rounded-full hover:bg-destructive/10 p-0.5"
+                title="Delete preset"
+                onClick={() => deletePreset(p.name)}
+              >
+                <Trash2 className="w-3 h-3 text-destructive" />
+              </button>
+            </span>
+          ))}
+        </Card>
+      )}
 
       {monthFilter !== "all" && overdueForMonth.length > 0 && (
         <Card className="p-4 border-destructive/40 bg-destructive/5">
@@ -207,13 +326,13 @@ function Dues() {
           <div className="p-8 text-center text-muted-foreground">🎉 No outstanding dues.</div>
         ) : (
           <div className="divide-y">
-            {sortedRows.map((r) => {
+            {pagedRows.map((r) => {
               const unpaid = r.months.filter((m) => !m.paid).map((m) => m.month);
               const flagged = monthFilter !== "all" && unpaid.includes(monthFilter);
               return (
                 <div
                   key={r.student.id}
-                  className={`p-4 flex items-center justify-between gap-3 flex-wrap ${
+                  className={`${compact ? "py-2 px-3" : "p-4"} flex items-center justify-between gap-3 flex-wrap ${
                     flagged ? "bg-destructive/5" : ""
                   }`}
                 >
@@ -222,41 +341,59 @@ function Dues() {
                       <Link
                         to="/students/$id"
                         params={{ id: r.student.id }}
-                        className="font-medium hover:underline"
+                        className={`font-medium hover:underline ${compact ? "text-sm" : ""}`}
                       >
                         {r.student.name}
                       </Link>
                       {flagged && (
-                        <Badge className="bg-destructive text-destructive-foreground">Overdue</Badge>
+                        <Badge className={`bg-destructive text-destructive-foreground ${compact ? "text-[10px] py-0 px-1.5" : ""}`}>Overdue</Badge>
                       )}
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      {r.student.batch || "—"} · Fee {formatINR(Number(r.student.monthly_fee))}/mo
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {unpaid.slice(0, 6).map((m) => (
-                        <Badge
-                          key={m}
-                          variant="outline"
-                          className={
-                            m === monthFilter
-                              ? "text-white bg-destructive border-destructive"
-                              : "text-rose-700 border-rose-300 bg-rose-50"
-                          }
-                        >
-                          {monthLabel(m)}
-                        </Badge>
-                      ))}
-                      {unpaid.length > 6 && (
-                        <Badge variant="outline">+{unpaid.length - 6} more</Badge>
-                      )}
-                    </div>
+                    {!compact && (
+                      <>
+                        <div className="text-xs text-muted-foreground">
+                          {r.student.batch || "—"} · Fee {formatINR(Number(r.student.monthly_fee))}/mo
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {unpaid.slice(0, 6).map((m) => (
+                            <Badge
+                              key={m}
+                              variant="outline"
+                              className={
+                                m === monthFilter
+                                  ? "text-white bg-destructive border-destructive"
+                                  : "text-rose-700 border-rose-300 bg-rose-50"
+                              }
+                            >
+                              {monthLabel(m)}
+                            </Badge>
+                          ))}
+                          {unpaid.length > 6 && (
+                            <Badge variant="outline">+{unpaid.length - 6} more</Badge>
+                          )}
+                        </div>
+                      </>
+                    )}
+                    {compact && (
+                      <div className="text-[11px] text-muted-foreground truncate">
+                        {r.student.batch || "—"} · {r.unpaidCount} mo
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
-                      <div className="text-xs text-muted-foreground">{r.unpaidCount} mo due</div>
-                      <div className="font-bold text-destructive">{formatINR(r.unpaidAmount)}</div>
+                      {!compact && <div className="text-xs text-muted-foreground">{r.unpaidCount} mo due</div>}
+                      <div className={`font-bold text-destructive ${compact ? "text-sm" : ""}`}>{formatINR(r.unpaidAmount)}</div>
                     </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      title={r.student.phone ? `WhatsApp ${r.student.phone}` : "Share via WhatsApp"}
+                      onClick={() => remindOneOnWhatsApp(r)}
+                      className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </Button>
                     <Button
                       asChild
                       size="sm"
@@ -273,6 +410,18 @@ function Dues() {
           </div>
         )}
       </Card>
+
+      {sortedRows.length > pageSize && (
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="text-xs text-muted-foreground">
+            Page {currentPage} of {pageCount} · {sortedRows.length} students
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Prev</Button>
+            <Button size="sm" variant="outline" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
