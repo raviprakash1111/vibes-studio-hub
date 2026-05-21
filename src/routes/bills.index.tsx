@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -129,7 +129,7 @@ function BillsList() {
     [filtered, currentPage, pageSize]
   );
   // Reset page when filters change
-  useMemo(() => { setPage(1); }, [q, studentFilter, monthFilter, modeFilter, sortBy, compact]);
+  useEffect(() => { setPage(1); }, [q, studentFilter, monthFilter, modeFilter, sortBy, compact]);
 
   const filterSummary = useMemo(() => {
     const parts: string[] = [];
