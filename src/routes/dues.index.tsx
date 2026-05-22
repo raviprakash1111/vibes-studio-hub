@@ -6,10 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { AlertCircle, Bell, MessageCircle, Plus, Rows3, Rows4, Save, Search, Trash2 } from "lucide-react";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+import { AlertCircle, Bell, ClipboardCopy, MessageCircle, Plus, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
 import { toast } from "sonner";
@@ -46,6 +50,8 @@ function Dues() {
   });
   const [page, setPage] = useState(1);
   const [presets, setPresets] = useState<DuesPreset[]>(() => loadPresets());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const pageSize = compact ? 50 : 20;
 
   const { data: students = [] } = useQuery({
@@ -169,15 +175,10 @@ function Dues() {
     setPresets(next); savePresets(next);
   };
 
-  const shareOverdueViaWhatsApp = () => {
+  const openBulkDialog = () => {
     if (monthFilter === "all" || overdueForMonth.length === 0) return;
-    const lines = overdueForMonth.map((r) => `• ${r.student.name} — ${formatINR(r.unpaidAmount)}`);
-    const msg =
-      `*VIBES STUDIO — Fee Reminder*\n` +
-      `Month: ${monthLabel(monthFilter)}\n` +
-      `Students with pending fees:\n${lines.join("\n")}\n\n` +
-      `Total due: ${formatINR(overdueForMonth.reduce((s, r) => s + r.unpaidAmount, 0))}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    setSelectedIds(new Set(overdueForMonth.map((r) => r.student.id)));
+    setBulkOpen(true);
   };
   const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
     const phone = String(r.student.phone || "").replace(/\D/g, "");
@@ -191,6 +192,25 @@ function Dues() {
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank");
   };
+  const copySelectedMessages = () => {
+    const selected = overdueForMonth.filter((r) => selectedIds.has(r.student.id));
+    if (selected.length === 0) { toast.info("No students selected"); return; }
+    const monthTxt = monthLabel(monthFilter);
+    const lines = selected.map((r) => {
+      const phone = String(r.student.phone || "").replace(/\D/g, "");
+      const msg = `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. Please clear at your earliest convenience. Thank you!`;
+      return `${r.student.name}${phone ? ` (${phone})` : ""}:\n${msg}`;
+    });
+    const fullText = `*VIBES STUDIO — Fee Reminders (${monthTxt})*\n\n${lines.join("\n\n")}`;
+    navigator.clipboard.writeText(fullText).then(() => toast.success("Copied all reminder messages")).catch(() => toast.error("Copy failed"));
+  };
+  const toggleStudentSelection = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-4">
@@ -202,10 +222,10 @@ function Dues() {
           {monthFilter !== "all" && overdueForMonth.length > 0 && (
             <Button
               size="sm"
-              onClick={shareOverdueViaWhatsApp}
+              onClick={openBulkDialog}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <MessageCircle className="w-4 h-4 mr-1" /> WhatsApp all ({overdueForMonth.length})
+              <MessageCircle className="w-4 h-4 mr-1" /> Bulk remind ({overdueForMonth.length})
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={saveCurrentAsPreset}>
@@ -422,6 +442,81 @@ function Dues() {
           </div>
         </div>
       )}
+
+      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Bulk WhatsApp Reminders</DialogTitle>
+            <DialogDescription>
+              {monthFilter !== "all" ? monthLabel(monthFilter) : "Selected month"} — {overdueForMonth.length} student{overdueForMonth.length === 1 ? "" : "s"} overdue
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="select-all"
+                checked={overdueForMonth.length > 1 && selectedIds.size === overdueForMonth.length}
+                onCheckedChange={(checked) => {
+                  if (checked) setSelectedIds(new Set(overdueForMonth.map((r) => r.student.id)));
+                  else setSelectedIds(new Set());
+                }}
+              />
+              <label htmlFor="select-all" className="text-sm font-medium cursor-pointer">
+                Select all
+              </label>
+            </div>
+            <Button size="sm" variant="outline" onClick={copySelectedMessages} disabled={selectedIds.size === 0}>
+              <ClipboardCopy className="w-4 h-4 mr-1" /> Copy messages ({selectedIds.size})
+            </Button>
+          </div>
+          <div className="space-y-2">
+            {overdueForMonth.map((r) => {
+              const phone = String(r.student.phone || "").replace(/\D/g, "");
+              const selected = selectedIds.has(r.student.id);
+              const msg =
+                `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
+                `regarding fees for ${monthLabel(monthFilter)}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
+                `Please clear at your earliest convenience. Thank you!`;
+              const url = phone
+                ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+                : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+              return (
+                <div
+                  key={r.student.id}
+                  className={`flex items-center justify-between gap-2 p-2 rounded-lg border ${selected ? "border-emerald-300 bg-emerald-50/40" : "border-border"}`}
+                >
+                  <div className="flex items-center gap-2 min-w- 0 flex-1">
+                    <Checkbox
+                      checked={selected}
+                      onCheckedChange={() => toggleStudentSelection(r.student.id)}
+                    />
+                    <div className="min-w-0">
+                      <div className="font-medium text-sm truncate">{r.student.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {phone ? phone : "No phone"} · {formatINR(r.unpaidAmount)}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                    onClick={() => window.open(url, "_blank")}
+                  >
+                    <Send className="w-3.5 h-3.5 mr-1" /> Send
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between pt-2">
+            <div className="text-xs text-muted-foreground">
+              {selectedIds.size} selected · Click Send to open WhatsApp for each student
+            </div>
+            <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Close</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
