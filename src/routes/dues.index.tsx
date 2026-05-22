@@ -465,7 +465,7 @@ function Dues() {
                 Select all
               </label>
             </div>
-            <Button size="sm" variant="outline" onClick={copySelectedMessages} disabled={selectedIds.size === 1}>
+            <Button size="sm" variant="outline" onClick={copySelectedMessages} disabled={selectedIds.size === 0}>
               <ClipboardCopy className="w-4 h-4 mr-1" /> Copy messages ({selectedIds.size})
             </Button>
           </div>
