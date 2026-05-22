@@ -175,15 +175,10 @@ function Dues() {
     setPresets(next); savePresets(next);
   };
 
-  const shareOverdueViaWhatsApp = () => {
+  const openBulkDialog = () => {
     if (monthFilter === "all" || overdueForMonth.length === 0) return;
-    const lines = overdueForMonth.map((r) => `• ${r.student.name} — ${formatINR(r.unpaidAmount)}`);
-    const msg =
-      `*VIBES STUDIO — Fee Reminder*\n` +
-      `Month: ${monthLabel(monthFilter)}\n` +
-      `Students with pending fees:\n${lines.join("\n")}\n\n` +
-      `Total due: ${formatINR(overdueForMonth.reduce((s, r) => s + r.unpaidAmount, 0))}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    setSelectedIds(new Set(overdueForMonth.map((r) => r.student.id)));
+    setBulkOpen(true);
   };
   const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
     const phone = String(r.student.phone || "").replace(/\D/g, "");
@@ -197,6 +192,25 @@ function Dues() {
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank");
   };
+  const copySelectedMessages = () => {
+    const selected = overdueForMonth.filter((r) => selectedIds.has(r.student.id));
+    if (selected.length === 0) { toast.info("No students selected"); return; }
+    const monthTxt = monthLabel(monthFilter);
+    const lines = selected.map((r) => {
+      const phone = String(r.student.phone || "").replace(/\D/g, "");
+      const msg = `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. Please clear at your earliest convenience. Thank you!`;
+      return `${r.student.name}${phone ? ` (${phone})` : ""}:\n${msg}`;
+    });
+    const fullText = `*VIBES STUDIO — Fee Reminders (${monthTxt})*\n\n${lines.join("\n\n")}`;
+    navigator.clipboard.writeText(fullText).then(() => toast.success("Copied all reminder messages")).catch(() => toast.error("Copy failed"));
+  };
+  const toggleStudentSelection = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-4">
@@ -208,10 +222,10 @@ function Dues() {
           {monthFilter !== "all" && overdueForMonth.length > 0 && (
             <Button
               size="sm"
-              onClick={shareOverdueViaWhatsApp}
+              onClick={openBulkDialog}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <MessageCircle className="w-4 h-4 mr-1" /> WhatsApp all ({overdueForMonth.length})
+              <MessageCircle className="w-4 h-4 mr-1" /> Bulk remind ({overdueForMonth.length})
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={saveCurrentAsPreset}>
