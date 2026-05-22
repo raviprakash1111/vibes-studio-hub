@@ -6,10 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { AlertCircle, Bell, MessageCircle, Plus, Rows3, Rows4, Save, Search, Trash2 } from "lucide-react";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+import { AlertCircle, Bell, ClipboardCopy, MessageCircle, Plus, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
 import { toast } from "sonner";
