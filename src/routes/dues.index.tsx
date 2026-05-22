@@ -50,6 +50,8 @@ function Dues() {
   });
   const [page, setPage] = useState(1);
   const [presets, setPresets] = useState<DuesPreset[]>(() => loadPresets());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const pageSize = compact ? 50 : 20;
 
   const { data: students = [] } = useQuery({
