@@ -97,6 +97,7 @@ function Dues() {
     return localStorage.getItem(TEMPLATE_KEY) || DEFAULT_TEMPLATE;
   });
   const [draftTemplate, setDraftTemplate] = useState<string>(template);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const pageSize = compact ? 50 : 20;
 
   // Sync presets from server (with localStorage cache fallback).
