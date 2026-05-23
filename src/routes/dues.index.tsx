@@ -301,6 +301,15 @@ function Dues() {
           <Button
             size="sm"
             variant="outline"
+            disabled={sortedRows.length === 0}
+            onClick={() => downloadDuesCSV(sortedRows as any, filterSummary)}
+            title="Export current Dues view (respects filters, sort, view mode)"
+          >
+            <Download className="w-4 h-4 mr-1" /> Export CSV
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             onClick={() => {
               const next = !compact;
               setCompact(next);
@@ -480,6 +489,22 @@ function Dues() {
                       className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
                     >
                       <MessageCircle className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      title="Email reminder"
+                      onClick={() => emailReminder(r)}
+                    >
+                      <Mail className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      title="Copy reminder text"
+                      onClick={() => copyReminder(r)}
+                    >
+                      <ClipboardCopy className="w-4 h-4" />
                     </Button>
                     <Button
                       asChild
