@@ -29,6 +29,23 @@ type DuesPreset = {
 };
 const PRESETS_KEY = "dues-presets-v1";
 const TEMPLATE_KEY = "dues-wa-template-v1";
+const BULK_SEL_KEY = "dues-bulk-selection-v1";
+type BulkSelectionMap = Record<string, string[]>;
+const loadBulkSelection = (month: string): Set<string> => {
+  if (typeof window === "undefined" || month === "all") return new Set();
+  try {
+    const all: BulkSelectionMap = JSON.parse(localStorage.getItem(BULK_SEL_KEY) || "{}");
+    return new Set(all[month] || []);
+  } catch { return new Set(); }
+};
+const saveBulkSelection = (month: string, ids: Set<string>) => {
+  if (typeof window === "undefined" || month === "all") return;
+  try {
+    const all: BulkSelectionMap = JSON.parse(localStorage.getItem(BULK_SEL_KEY) || "{}");
+    all[month] = Array.from(ids);
+    localStorage.setItem(BULK_SEL_KEY, JSON.stringify(all));
+  } catch {}
+};
 const DEFAULT_TEMPLATE =
   "Hi {name}, this is a friendly reminder from {studio} regarding fees for {month}. Amount due: {amount}. Please clear at your earliest convenience. Thank you!";
 const STUDIO_NAME = "VIBES STUDIO";
