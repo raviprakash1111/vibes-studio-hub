@@ -642,6 +642,61 @@ function Dues() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>WhatsApp Reminder Template</DialogTitle>
+            <DialogDescription>
+              Customize the message sent to students. Use placeholders:{" "}
+              <code>{"{name}"}</code>, <code>{"{month}"}</code>,{" "}
+              <code>{"{amount}"}</code>, <code>{"{studio}"}</code>.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={draftTemplate}
+            onChange={(e) => setDraftTemplate(e.target.value)}
+            rows={6}
+            className="font-mono text-sm"
+          />
+          <div className="rounded-md bg-muted p-3 text-xs">
+            <div className="font-semibold mb-1 text-muted-foreground">Preview</div>
+            <div className="whitespace-pre-wrap">
+              {renderTemplate(draftTemplate || DEFAULT_TEMPLATE, {
+                name: "Aarav",
+                month: monthFilter !== "all" ? monthLabel(monthFilter) : "March 2026",
+                amount: formatINR(1500),
+              })}
+            </div>
+          </div>
+          <div className="flex items-center justify-between pt-2 gap-2 flex-wrap">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDraftTemplate(DEFAULT_TEMPLATE)}
+            >
+              <RotateCcw className="w-4 h-4 mr-1" /> Reset to default
+            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setTemplateOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  const next = (draftTemplate || "").trim() || DEFAULT_TEMPLATE;
+                  setTemplate(next);
+                  try { localStorage.setItem(TEMPLATE_KEY, next); } catch {}
+                  setTemplateOpen(false);
+                  toast.success("Template saved");
+                }}
+              >
+                Save template
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
