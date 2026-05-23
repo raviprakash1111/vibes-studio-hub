@@ -605,8 +605,11 @@ function Dues() {
                 id="select-all"
                 checked={overdueForMonth.length > 1 && selectedIds.size === overdueForMonth.length}
                 onCheckedChange={(checked) => {
-                  if (checked) setSelectedIds(new Set(overdueForMonth.map((r) => r.student.id)));
-                  else setSelectedIds(new Set());
+                  const next = checked
+                    ? new Set(overdueForMonth.map((r) => r.student.id))
+                    : new Set<string>();
+                  setSelectedIds(next);
+                  saveBulkSelection(monthFilter, next);
                 }}
               />
               <label htmlFor="select-all" className="text-sm font-medium cursor-pointer">
