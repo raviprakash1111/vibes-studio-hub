@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { AlertCircle, Bell, ClipboardCopy, Download, Mail, MessageCircle, Plus, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
+import { AlertCircle, Bell, ClipboardCopy, Download, Mail, MessageCircle, MessageSquareText, Plus, RotateCcw, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
 import { downloadDuesCSV } from "@/lib/pdf";
@@ -27,6 +28,19 @@ type DuesPreset = {
   sortBy: string;
 };
 const PRESETS_KEY = "dues-presets-v1";
+const TEMPLATE_KEY = "dues-wa-template-v1";
+const DEFAULT_TEMPLATE =
+  "Hi {name}, this is a friendly reminder from {studio} regarding fees for {month}. Amount due: {amount}. Please clear at your earliest convenience. Thank you!";
+const STUDIO_NAME = "VIBES STUDIO";
+const renderTemplate = (
+  tpl: string,
+  vars: { name: string; month: string; amount: string; studio?: string }
+) =>
+  tpl
+    .replace(/\{name\}/g, vars.name)
+    .replace(/\{month\}/g, vars.month)
+    .replace(/\{amount\}/g, vars.amount)
+    .replace(/\{studio\}/g, vars.studio ?? STUDIO_NAME);
 const cacheLocalPresets = (p: DuesPreset[]) => {
   try { localStorage.setItem(PRESETS_KEY, JSON.stringify(p)); } catch {}
 };
@@ -60,6 +74,12 @@ function Dues() {
   const [presets, setPresets] = useState<DuesPreset[]>(() => loadCachedPresets());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [template, setTemplate] = useState<string>(() => {
+    if (typeof window === "undefined") return DEFAULT_TEMPLATE;
+    return localStorage.getItem(TEMPLATE_KEY) || DEFAULT_TEMPLATE;
+  });
+  const [draftTemplate, setDraftTemplate] = useState<string>(template);
   const pageSize = compact ? 50 : 20;
 
   // Sync presets from server (with localStorage cache fallback).
