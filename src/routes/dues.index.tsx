@@ -589,10 +589,11 @@ function Dues() {
             {overdueForMonth.map((r) => {
               const phone = String(r.student.phone || "").replace(/\D/g, "");
               const selected = selectedIds.has(r.student.id);
-              const msg =
-                `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
-                `regarding fees for ${monthLabel(monthFilter)}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
-                `Please clear at your earliest convenience. Thank you!`;
+              const msg = renderTemplate(template, {
+                name: r.student.name,
+                month: monthLabel(monthFilter),
+                amount: formatINR(r.unpaidAmount),
+              });
               const url = phone
                 ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
                 : `https://wa.me/?text=${encodeURIComponent(msg)}`;
