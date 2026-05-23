@@ -29,6 +29,23 @@ type DuesPreset = {
 };
 const PRESETS_KEY = "dues-presets-v1";
 const TEMPLATE_KEY = "dues-wa-template-v1";
+const BULK_SEL_KEY = "dues-bulk-selection-v1";
+type BulkSelectionMap = Record<string, string[]>;
+const loadBulkSelection = (month: string): Set<string> => {
+  if (typeof window === "undefined" || month === "all") return new Set();
+  try {
+    const all: BulkSelectionMap = JSON.parse(localStorage.getItem(BULK_SEL_KEY) || "{}");
+    return new Set(all[month] || []);
+  } catch { return new Set(); }
+};
+const saveBulkSelection = (month: string, ids: Set<string>) => {
+  if (typeof window === "undefined" || month === "all") return;
+  try {
+    const all: BulkSelectionMap = JSON.parse(localStorage.getItem(BULK_SEL_KEY) || "{}");
+    all[month] = Array.from(ids);
+    localStorage.setItem(BULK_SEL_KEY, JSON.stringify(all));
+  } catch {}
+};
 const DEFAULT_TEMPLATE =
   "Hi {name}, this is a friendly reminder from {studio} regarding fees for {month}. Amount due: {amount}. Please clear at your earliest convenience. Thank you!";
 const STUDIO_NAME = "VIBES STUDIO";
@@ -80,6 +97,7 @@ function Dues() {
     return localStorage.getItem(TEMPLATE_KEY) || DEFAULT_TEMPLATE;
   });
   const [draftTemplate, setDraftTemplate] = useState<string>(template);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const pageSize = compact ? 50 : 20;
 
   // Sync presets from server (with localStorage cache fallback).
@@ -268,7 +286,12 @@ function Dues() {
 
   const openBulkDialog = () => {
     if (monthFilter === "all" || overdueForMonth.length === 0) return;
-    setSelectedIds(new Set(overdueForMonth.map((r) => r.student.id)));
+    const saved = loadBulkSelection(monthFilter);
+    const validIds = new Set(overdueForMonth.map((r) => r.student.id));
+    const restored = new Set(Array.from(saved).filter((id) => validIds.has(id)));
+    setSelectedIds(
+      restored.size > 0 ? restored : new Set(overdueForMonth.map((r) => r.student.id))
+    );
     setBulkOpen(true);
   };
   const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
@@ -299,6 +322,7 @@ function Dues() {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
+      saveBulkSelection(monthFilter, next);
       return next;
     });
   };
@@ -581,8 +605,11 @@ function Dues() {
                 id="select-all"
                 checked={overdueForMonth.length > 1 && selectedIds.size === overdueForMonth.length}
                 onCheckedChange={(checked) => {
-                  if (checked) setSelectedIds(new Set(overdueForMonth.map((r) => r.student.id)));
-                  else setSelectedIds(new Set());
+                  const next = checked
+                    ? new Set(overdueForMonth.map((r) => r.student.id))
+                    : new Set<string>();
+                  setSelectedIds(next);
+                  saveBulkSelection(monthFilter, next);
                 }}
               />
               <label htmlFor="select-all" className="text-sm font-medium cursor-pointer">
@@ -636,9 +663,19 @@ function Dues() {
           </div>
           <div className="flex items-center justify-between pt-2">
             <div className="text-xs text-muted-foreground">
-              {selectedIds.size} selected · Click Send to open WhatsApp for each student
+              {selectedIds.size} selected · Preview before opening WhatsApp
             </div>
-            <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Close</Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Close</Button>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                disabled={selectedIds.size === 0}
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Send className="w-4 h-4 mr-1" /> Preview & Send ({selectedIds.size})
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -692,6 +729,91 @@ function Dues() {
                 }}
               >
                 Save template
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Confirm WhatsApp Messages</DialogTitle>
+            <DialogDescription>
+              Review the exact message for each student. Clicking "Open WhatsApp" launches a new tab per recipient.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {overdueForMonth
+              .filter((r) => selectedIds.has(r.student.id))
+              .map((r) => {
+                const phone = String(r.student.phone || "").replace(/\D/g, "");
+                const msg = renderTemplate(template, {
+                  name: r.student.name,
+                  month: monthFilter !== "all" ? monthLabel(monthFilter) : "your pending months",
+                  amount: formatINR(r.unpaidAmount),
+                });
+                const url = phone
+                  ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+                  : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                return (
+                  <div key={r.student.id} className="rounded-lg border p-3">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="min-w-0">
+                        <div className="font-medium text-sm truncate">{r.student.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {phone || "No phone"} · {formatINR(r.unpaidAmount)}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                        onClick={() => window.open(url, "_blank")}
+                      >
+                        <Send className="w-3.5 h-3.5 mr-1" /> Open WhatsApp
+                      </Button>
+                    </div>
+                    <div className="whitespace-pre-wrap rounded bg-muted p-2 text-xs">{msg}</div>
+                  </div>
+                );
+              })}
+            {selectedIds.size === 0 && (
+              <div className="text-sm text-muted-foreground">No students selected.</div>
+            )}
+          </div>
+          <div className="flex items-center justify-between pt-2 gap-2 flex-wrap">
+            <div className="text-xs text-muted-foreground">
+              {selectedIds.size} message{selectedIds.size === 1 ? "" : "s"} ready
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setConfirmOpen(false)}>
+                Back
+              </Button>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                disabled={selectedIds.size === 0}
+                onClick={() => {
+                  const selected = overdueForMonth.filter((r) => selectedIds.has(r.student.id));
+                  const monthTxt = monthFilter !== "all" ? monthLabel(monthFilter) : "your pending months";
+                  selected.forEach((r, i) => {
+                    const phone = String(r.student.phone || "").replace(/\D/g, "");
+                    const msg = renderTemplate(template, {
+                      name: r.student.name,
+                      month: monthTxt,
+                      amount: formatINR(r.unpaidAmount),
+                    });
+                    const url = phone
+                      ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+                      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                    setTimeout(() => window.open(url, "_blank"), i * 350);
+                  });
+                  toast.success(`Opening WhatsApp for ${selected.length} student${selected.length === 1 ? "" : "s"}`);
+                  setConfirmOpen(false);
+                }}
+              >
+                <Send className="w-4 h-4 mr-1" /> Open all
               </Button>
             </div>
           </div>
