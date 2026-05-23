@@ -248,11 +248,11 @@ function Dues() {
   // Per-row reminder helpers (email + copy text + WhatsApp).
   const reminderText = (r: typeof sortedRows[number]) => {
     const monthTxt = monthFilter !== "all" ? monthLabel(monthFilter) : "your pending months";
-    return (
-      `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
-      `regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
-      `Please clear at your earliest convenience. Thank you!`
-    );
+    return renderTemplate(template, {
+      name: r.student.name,
+      month: monthTxt,
+      amount: formatINR(r.unpaidAmount),
+    });
   };
   const emailReminder = (r: typeof sortedRows[number]) => {
     const subject = encodeURIComponent(
@@ -285,10 +285,14 @@ function Dues() {
     const monthTxt = monthLabel(monthFilter);
     const lines = selected.map((r) => {
       const phone = String(r.student.phone || "").replace(/\D/g, "");
-      const msg = `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. Please clear at your earliest convenience. Thank you!`;
+      const msg = renderTemplate(template, {
+        name: r.student.name,
+        month: monthTxt,
+        amount: formatINR(r.unpaidAmount),
+      });
       return `${r.student.name}${phone ? ` (${phone})` : ""}:\n${msg}`;
     });
-    const fullText = `*VIBES STUDIO — Fee Reminders (${monthTxt})*\n\n${lines.join("\n\n")}`;
+    const fullText = `*${STUDIO_NAME} — Fee Reminders (${monthTxt})*\n\n${lines.join("\n\n")}`;
     navigator.clipboard.writeText(fullText).then(() => toast.success("Copied all reminder messages")).catch(() => toast.error("Copy failed"));
   };
   const toggleStudentSelection = (id: string) => {
