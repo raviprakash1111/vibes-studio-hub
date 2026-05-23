@@ -55,6 +55,39 @@ export type Database = {
           },
         ]
       }
+      dues_presets: {
+        Row: {
+          batch_filter: string
+          created_at: string
+          id: string
+          month_filter: string
+          name: string
+          q: string
+          sort_by: string
+          updated_at: string
+        }
+        Insert: {
+          batch_filter?: string
+          created_at?: string
+          id?: string
+          month_filter?: string
+          name: string
+          q?: string
+          sort_by?: string
+          updated_at?: string
+        }
+        Update: {
+          batch_filter?: string
+          created_at?: string
+          id?: string
+          month_filter?: string
+          name?: string
+          q?: string
+          sort_by?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       students: {
         Row: {
           admission_fee: number
