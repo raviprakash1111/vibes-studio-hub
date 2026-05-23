@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { AlertCircle, Bell, ClipboardCopy, Download, Mail, MessageCircle, Plus, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
+import { AlertCircle, Bell, ClipboardCopy, Download, Mail, MessageCircle, MessageSquareText, Plus, RotateCcw, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
 import { downloadDuesCSV } from "@/lib/pdf";
@@ -27,6 +28,19 @@ type DuesPreset = {
   sortBy: string;
 };
 const PRESETS_KEY = "dues-presets-v1";
+const TEMPLATE_KEY = "dues-wa-template-v1";
+const DEFAULT_TEMPLATE =
+  "Hi {name}, this is a friendly reminder from {studio} regarding fees for {month}. Amount due: {amount}. Please clear at your earliest convenience. Thank you!";
+const STUDIO_NAME = "VIBES STUDIO";
+const renderTemplate = (
+  tpl: string,
+  vars: { name: string; month: string; amount: string; studio?: string }
+) =>
+  tpl
+    .replace(/\{name\}/g, vars.name)
+    .replace(/\{month\}/g, vars.month)
+    .replace(/\{amount\}/g, vars.amount)
+    .replace(/\{studio\}/g, vars.studio ?? STUDIO_NAME);
 const cacheLocalPresets = (p: DuesPreset[]) => {
   try { localStorage.setItem(PRESETS_KEY, JSON.stringify(p)); } catch {}
 };
@@ -60,6 +74,12 @@ function Dues() {
   const [presets, setPresets] = useState<DuesPreset[]>(() => loadCachedPresets());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [template, setTemplate] = useState<string>(() => {
+    if (typeof window === "undefined") return DEFAULT_TEMPLATE;
+    return localStorage.getItem(TEMPLATE_KEY) || DEFAULT_TEMPLATE;
+  });
+  const [draftTemplate, setDraftTemplate] = useState<string>(template);
   const pageSize = compact ? 50 : 20;
 
   // Sync presets from server (with localStorage cache fallback).
@@ -228,11 +248,11 @@ function Dues() {
   // Per-row reminder helpers (email + copy text + WhatsApp).
   const reminderText = (r: typeof sortedRows[number]) => {
     const monthTxt = monthFilter !== "all" ? monthLabel(monthFilter) : "your pending months";
-    return (
-      `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
-      `regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
-      `Please clear at your earliest convenience. Thank you!`
-    );
+    return renderTemplate(template, {
+      name: r.student.name,
+      month: monthTxt,
+      amount: formatINR(r.unpaidAmount),
+    });
   };
   const emailReminder = (r: typeof sortedRows[number]) => {
     const subject = encodeURIComponent(
@@ -265,10 +285,14 @@ function Dues() {
     const monthTxt = monthLabel(monthFilter);
     const lines = selected.map((r) => {
       const phone = String(r.student.phone || "").replace(/\D/g, "");
-      const msg = `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. Please clear at your earliest convenience. Thank you!`;
+      const msg = renderTemplate(template, {
+        name: r.student.name,
+        month: monthTxt,
+        amount: formatINR(r.unpaidAmount),
+      });
       return `${r.student.name}${phone ? ` (${phone})` : ""}:\n${msg}`;
     });
-    const fullText = `*VIBES STUDIO — Fee Reminders (${monthTxt})*\n\n${lines.join("\n\n")}`;
+    const fullText = `*${STUDIO_NAME} — Fee Reminders (${monthTxt})*\n\n${lines.join("\n\n")}`;
     navigator.clipboard.writeText(fullText).then(() => toast.success("Copied all reminder messages")).catch(() => toast.error("Copy failed"));
   };
   const toggleStudentSelection = (id: string) => {
@@ -297,6 +321,14 @@ function Dues() {
           )}
           <Button size="sm" variant="outline" onClick={saveCurrentAsPreset}>
             <Save className="w-4 h-4 mr-1" /> Save preset
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => { setDraftTemplate(template); setTemplateOpen(true); }}
+            title="Edit WhatsApp reminder message template"
+          >
+            <MessageSquareText className="w-4 h-4 mr-1" /> Template
           </Button>
           <Button
             size="sm"
@@ -565,10 +597,11 @@ function Dues() {
             {overdueForMonth.map((r) => {
               const phone = String(r.student.phone || "").replace(/\D/g, "");
               const selected = selectedIds.has(r.student.id);
-              const msg =
-                `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
-                `regarding fees for ${monthLabel(monthFilter)}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
-                `Please clear at your earliest convenience. Thank you!`;
+              const msg = renderTemplate(template, {
+                name: r.student.name,
+                month: monthLabel(monthFilter),
+                amount: formatINR(r.unpaidAmount),
+              });
               const url = phone
                 ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
                 : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -606,6 +639,61 @@ function Dues() {
               {selectedIds.size} selected · Click Send to open WhatsApp for each student
             </div>
             <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Close</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>WhatsApp Reminder Template</DialogTitle>
+            <DialogDescription>
+              Customize the message sent to students. Use placeholders:{" "}
+              <code>{"{name}"}</code>, <code>{"{month}"}</code>,{" "}
+              <code>{"{amount}"}</code>, <code>{"{studio}"}</code>.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={draftTemplate}
+            onChange={(e) => setDraftTemplate(e.target.value)}
+            rows={6}
+            className="font-mono text-sm"
+          />
+          <div className="rounded-md bg-muted p-3 text-xs">
+            <div className="font-semibold mb-1 text-muted-foreground">Preview</div>
+            <div className="whitespace-pre-wrap">
+              {renderTemplate(draftTemplate || DEFAULT_TEMPLATE, {
+                name: "Aarav",
+                month: monthFilter !== "all" ? monthLabel(monthFilter) : "March 2026",
+                amount: formatINR(1500),
+              })}
+            </div>
+          </div>
+          <div className="flex items-center justify-between pt-2 gap-2 flex-wrap">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDraftTemplate(DEFAULT_TEMPLATE)}
+            >
+              <RotateCcw className="w-4 h-4 mr-1" /> Reset to default
+            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setTemplateOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  const next = (draftTemplate || "").trim() || DEFAULT_TEMPLATE;
+                  setTemplate(next);
+                  try { localStorage.setItem(TEMPLATE_KEY, next); } catch {}
+                  setTemplateOpen(false);
+                  toast.success("Template saved");
+                }}
+              >
+                Save template
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
