@@ -325,6 +325,14 @@ function Dues() {
           <Button
             size="sm"
             variant="outline"
+            onClick={() => { setDraftTemplate(template); setTemplateOpen(true); }}
+            title="Edit WhatsApp reminder message template"
+          >
+            <MessageSquareText className="w-4 h-4 mr-1" /> Template
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             disabled={sortedRows.length === 0}
             onClick={() => downloadDuesCSV(sortedRows as any, filterSummary)}
             title="Export current Dues view (respects filters, sort, view mode)"
