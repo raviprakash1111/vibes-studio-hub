@@ -13,9 +13,10 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { AlertCircle, Bell, ClipboardCopy, MessageCircle, Plus, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
+import { AlertCircle, Bell, ClipboardCopy, Download, Mail, MessageCircle, Plus, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
+import { downloadDuesCSV } from "@/lib/pdf";
 import { toast } from "sonner";
 
 type DuesPreset = {
@@ -26,13 +27,20 @@ type DuesPreset = {
   sortBy: string;
 };
 const PRESETS_KEY = "dues-presets-v1";
-const loadPresets = (): DuesPreset[] => {
+const cacheLocalPresets = (p: DuesPreset[]) => {
+  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(p)); } catch {}
+};
+const loadCachedPresets = (): DuesPreset[] => {
   if (typeof window === "undefined") return [];
   try { return JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]"); } catch { return []; }
 };
-const savePresets = (p: DuesPreset[]) => {
-  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(p)); } catch {}
-};
+const dbToPreset = (r: any): DuesPreset => ({
+  name: r.name,
+  q: r.q ?? "",
+  batchFilter: r.batch_filter ?? "all",
+  monthFilter: r.month_filter ?? "all",
+  sortBy: r.sort_by ?? "amount_desc",
+});
 
 export const Route = createFileRoute("/dues/")({
   component: Dues,
@@ -49,10 +57,27 @@ function Dues() {
     return localStorage.getItem("dues-compact") === "1";
   });
   const [page, setPage] = useState(1);
-  const [presets, setPresets] = useState<DuesPreset[]>(() => loadPresets());
+  const [presets, setPresets] = useState<DuesPreset[]>(() => loadCachedPresets());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const pageSize = compact ? 50 : 20;
+
+  // Sync presets from server (with localStorage cache fallback).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("dues_presets")
+        .select("*")
+        .order("name");
+      if (cancelled) return;
+      if (error) return; // keep local cache
+      const next = (data ?? []).map(dbToPreset);
+      setPresets(next);
+      cacheLocalPresets(next);
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const { data: students = [] } = useQuery({
     queryKey: ["students"],
@@ -163,16 +188,62 @@ function Dues() {
     setQ(p.q); setBatchFilter(p.batchFilter); setMonthFilter(p.monthFilter); setSortBy(p.sortBy);
     toast.success(`Loaded "${p.name}"`);
   };
-  const saveCurrentAsPreset = () => {
+  const saveCurrentAsPreset = async () => {
     const name = window.prompt("Name this preset (e.g. 'This month overdue')");
     if (!name) return;
-    const next = [...presets.filter((p) => p.name !== name), { name, q, batchFilter, monthFilter, sortBy }];
-    setPresets(next); savePresets(next);
-    toast.success(`Saved "${name}"`);
+    const row = {
+      name,
+      q,
+      batch_filter: batchFilter,
+      month_filter: monthFilter,
+      sort_by: sortBy,
+    };
+    const { error } = await supabase
+      .from("dues_presets")
+      .upsert(row, { onConflict: "name" });
+    if (error) { toast.error("Could not save preset"); return; }
+    const next = [...presets.filter((p) => p.name !== name), { name, q, batchFilter, monthFilter, sortBy }]
+      .sort((a, b) => a.name.localeCompare(b.name));
+    setPresets(next); cacheLocalPresets(next);
+    toast.success(`Saved "${name}" — synced to all devices`);
   };
-  const deletePreset = (name: string) => {
+  const deletePreset = async (name: string) => {
+    const { error } = await supabase.from("dues_presets").delete().eq("name", name);
+    if (error) { toast.error("Could not delete preset"); return; }
     const next = presets.filter((p) => p.name !== name);
-    setPresets(next); savePresets(next);
+    setPresets(next); cacheLocalPresets(next);
+  };
+
+  // Filter summary + CSV export for current view.
+  const filterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (q) parts.push(`Search: "${q}"`);
+    if (batchFilter !== "all") parts.push(`Batch: ${batchFilter}`);
+    if (monthFilter !== "all") parts.push(`Month: ${monthLabel(monthFilter)}`);
+    parts.push(`Sort: ${sortBy}`);
+    parts.push(`View: ${compact ? "Compact" : "Comfortable"}`);
+    return parts.join(" · ");
+  }, [q, batchFilter, monthFilter, sortBy, compact]);
+
+  // Per-row reminder helpers (email + copy text + WhatsApp).
+  const reminderText = (r: typeof sortedRows[number]) => {
+    const monthTxt = monthFilter !== "all" ? monthLabel(monthFilter) : "your pending months";
+    return (
+      `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
+      `regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
+      `Please clear at your earliest convenience. Thank you!`
+    );
+  };
+  const emailReminder = (r: typeof sortedRows[number]) => {
+    const subject = encodeURIComponent(
+      `VIBES STUDIO Fee Reminder — ${monthFilter !== "all" ? monthLabel(monthFilter) : "Pending Fees"}`
+    );
+    const body = encodeURIComponent(reminderText(r));
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  };
+  const copyReminder = async (r: typeof sortedRows[number]) => {
+    try { await navigator.clipboard.writeText(reminderText(r)); toast.success("Reminder copied"); }
+    catch { toast.error("Copy failed"); }
   };
 
   const openBulkDialog = () => {
@@ -182,11 +253,7 @@ function Dues() {
   };
   const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
     const phone = String(r.student.phone || "").replace(/\D/g, "");
-    const monthTxt = monthFilter !== "all" ? monthLabel(monthFilter) : "your pending months";
-    const msg =
-      `Hi ${r.student.name}, this is a friendly reminder from VIBES STUDIO ` +
-      `regarding fees for ${monthTxt}. Amount due: ${formatINR(r.unpaidAmount)}. ` +
-      `Please clear at your earliest convenience. Thank you!`;
+    const msg = reminderText(r);
     const url = phone
       ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -230,6 +297,15 @@ function Dues() {
           )}
           <Button size="sm" variant="outline" onClick={saveCurrentAsPreset}>
             <Save className="w-4 h-4 mr-1" /> Save preset
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={sortedRows.length === 0}
+            onClick={() => downloadDuesCSV(sortedRows as any, filterSummary)}
+            title="Export current Dues view (respects filters, sort, view mode)"
+          >
+            <Download className="w-4 h-4 mr-1" /> Export CSV
           </Button>
           <Button
             size="sm"
@@ -413,6 +489,22 @@ function Dues() {
                       className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
                     >
                       <MessageCircle className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      title="Email reminder"
+                      onClick={() => emailReminder(r)}
+                    >
+                      <Mail className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      title="Copy reminder text"
+                      onClick={() => copyReminder(r)}
+                    >
+                      <ClipboardCopy className="w-4 h-4" />
                     </Button>
                     <Button
                       asChild

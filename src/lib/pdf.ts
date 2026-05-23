@@ -103,6 +103,43 @@ export function downloadBillsCSV(rows: Bill[], filename = "vibes-bills.csv") {
   URL.revokeObjectURL(url);
 }
 
+export function downloadDuesCSV(
+  rows: {
+    student: { name?: string | null; batch?: string | null; phone?: string | null; monthly_fee?: number };
+    unpaidCount: number;
+    unpaidAmount: number;
+    months: { month: string; paid: boolean }[];
+  }[],
+  filterSummary: string,
+  filename = "vibes-dues.csv"
+) {
+  const lines: string[] = [];
+  lines.push("VIBES STUDIO — Dues Export");
+  lines.push(`Filters,${(filterSummary || "All dues").replace(/,/g, " ")}`);
+  lines.push(`Generated,${new Date().toLocaleString()}`);
+  lines.push("");
+  lines.push("Student,Batch,Phone,Monthly Fee,Unpaid Months,Amount Due (INR),Unpaid Month List");
+  let total = 0;
+  for (const r of rows) {
+    const name = (r.student.name || "").replace(/,/g, " ");
+    const batch = (r.student.batch || "").replace(/,/g, " ");
+    const phone = (r.student.phone || "").replace(/,/g, " ");
+    const fee = Number(r.student.monthly_fee) || 0;
+    const unpaidList = r.months.filter((m) => !m.paid).map((m) => monthLabel(m.month)).join(" | ");
+    total += r.unpaidAmount;
+    lines.push(`${name},${batch},${phone},${fee},${r.unpaidCount},${r.unpaidAmount},${unpaidList}`);
+  }
+  lines.push("");
+  lines.push(`Total,,,,,${total},`);
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export function downloadBillsPDF(rows: Bill[], filterSummary: string, filename = "vibes-bills.pdf") {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const w = doc.internal.pageSize.getWidth();
