@@ -322,6 +322,7 @@ function Dues() {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
+      saveBulkSelection(monthFilter, next);
       return next;
     });
   };
