@@ -663,9 +663,19 @@ function Dues() {
           </div>
           <div className="flex items-center justify-between pt-2">
             <div className="text-xs text-muted-foreground">
-              {selectedIds.size} selected · Click Send to open WhatsApp for each student
+              {selectedIds.size} selected · Preview before opening WhatsApp
             </div>
-            <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Close</Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Close</Button>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                disabled={selectedIds.size === 0}
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Send className="w-4 h-4 mr-1" /> Preview & Send ({selectedIds.size})
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
