@@ -284,6 +284,31 @@ function BillsList() {
                   >
                     <Eye className="w-4 h-4" />
                   </Button>
+                  <Button
+                    size={compact ? "sm" : "icon"}
+                    variant="ghost"
+                    title="Copy receipt link"
+                    onClick={() => copyReceiptLink(b)}
+                  >
+                    <LinkIcon className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    size={compact ? "sm" : "icon"}
+                    variant="ghost"
+                    title="WhatsApp receipt"
+                    onClick={() => whatsappReceipt(b)}
+                    className="text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    size={compact ? "sm" : "icon"}
+                    variant="ghost"
+                    title="Email receipt"
+                    onClick={() => emailReceipt(b)}
+                  >
+                    <Mail className="w-4 h-4" />
+                  </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button size={compact ? "sm" : "icon"} variant="ghost"><Trash2 className="w-4 h-4 text-destructive" /></Button>
@@ -392,70 +417,4 @@ function BillsList() {
       </Dialog>
     </div>
   );
-}
-
-function receiptSummary(bill: any) {
-  const name = bill.students?.name ?? "Student";
-  return (
-    `VIBES STUDIO — Payment Receipt\n` +
-    `Student: ${name}\n` +
-    `Month: ${monthLabel(bill.bill_month)}\n` +
-    `Amount: ${formatINR(Number(bill.amount))}\n` +
-    `Payment Date: ${bill.payment_date}\n` +
-    `Mode: ${bill.payment_mode}\n` +
-    `Receipt #: ${String(bill.id).slice(0, 8).toUpperCase()}`
-  );
-}
-
-function receiptLink(bill: any) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  return `${origin}/receipts/${bill.id}`;
-}
-
-async function shareReceipt(bill: any) {
-  const name = bill.students?.name ?? "student";
-  const filename = `receipt-${String(name).replace(/\s+/g, "_")}-${bill.bill_month}.pdf`;
-  const text = `${receiptSummary(bill)}\n\nView online: ${receiptLink(bill)}`;
-  try {
-    const blob = getReceiptPDFBlob(bill, bill.students?.name);
-    const file = new File([blob], filename, { type: "application/pdf" });
-    const navAny = navigator as any;
-    if (navAny.canShare && navAny.canShare({ files: [file] })) {
-      await navAny.share({
-        files: [file],
-        title: "VIBES STUDIO Receipt",
-        text,
-        url: receiptLink(bill),
-      });
-      return;
-    }
-    if (navigator.share) {
-      await navigator.share({ title: "VIBES STUDIO Receipt", text, url: receiptLink(bill) });
-      return;
-    }
-    await navigator.clipboard.writeText(text);
-    toast.success("Receipt summary copied — sharing not supported here");
-  } catch (e: any) {
-    if (e?.name !== "AbortError") toast.error("Could not share");
-  }
-}
-
-function emailReceipt(bill: any) {
-  const subject = encodeURIComponent(
-    `VIBES STUDIO Receipt — ${bill.students?.name ?? ""} (${monthLabel(bill.bill_month)})`
-  );
-  const body = encodeURIComponent(
-    `${receiptSummary(bill)}\n\nView online: ${receiptLink(bill)}\n\nPlease find the receipt PDF attached.`
-  );
-  window.location.href = `mailto:?subject=${subject}&body=${body}`;
-  toast.message("Attach the downloaded PDF in your email app");
-}
-
-async function copyReceiptLink(bill: any) {
-  try {
-    await navigator.clipboard.writeText(receiptLink(bill));
-    toast.success("Receipt link copied");
-  } catch {
-    toast.error("Could not copy");
-  }
 }
