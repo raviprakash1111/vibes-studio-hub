@@ -286,7 +286,12 @@ function Dues() {
 
   const openBulkDialog = () => {
     if (monthFilter === "all" || overdueForMonth.length === 0) return;
-    setSelectedIds(new Set(overdueForMonth.map((r) => r.student.id)));
+    const saved = loadBulkSelection(monthFilter);
+    const validIds = new Set(overdueForMonth.map((r) => r.student.id));
+    const restored = new Set(Array.from(saved).filter((id) => validIds.has(id)));
+    setSelectedIds(
+      restored.size > 0 ? restored : new Set(overdueForMonth.map((r) => r.student.id))
+    );
     setBulkOpen(true);
   };
   const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
