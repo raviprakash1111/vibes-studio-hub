@@ -27,7 +27,6 @@ import {
   downloadBillsCSV,
   downloadBillsPDF,
   downloadReceiptPDF,
-  getReceiptPDFBlob,
   getReceiptPDFDataUrl,
 } from "@/lib/pdf";
 import {
