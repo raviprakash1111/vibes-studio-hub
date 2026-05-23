@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Download, Eye, FileText, Layers, Mail, Plus, Rows3, Rows4, Search, Share2, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Layers, Link as LinkIcon, Mail, MessageCircle, Plus, Rows3, Rows4, Search, Share2, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { toast } from "sonner";
 import {
@@ -30,6 +30,12 @@ import {
   getReceiptPDFBlob,
   getReceiptPDFDataUrl,
 } from "@/lib/pdf";
+import {
+  copyReceiptLink,
+  emailReceipt,
+  shareReceipt,
+  whatsappReceipt,
+} from "@/lib/receipt-actions";
 import {
   Dialog,
   DialogContent,
@@ -68,7 +74,7 @@ function BillsList() {
     queryFn: async () => {
       const { data } = await supabase
         .from("bills")
-        .select("*, students(name, batch)")
+        .select("*, students(name, batch, phone)")
         .order("payment_date", { ascending: false });
       return data ?? [];
     },
