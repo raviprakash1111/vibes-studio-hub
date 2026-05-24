@@ -14,7 +14,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { AlertCircle, Bell, ClipboardCopy, Download, Mail, MessageCircle, MessageSquareText, Plus, RotateCcw, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
+import { AlertCircle, Bell, CalendarClock, CheckCircle2, ClipboardCopy, Download, Mail, MessageCircle, MessageSquareText, Plus, RotateCcw, Rows3, Rows4, Save, Search, Send, Trash2, XCircle } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
 import { downloadDuesCSV } from "@/lib/pdf";
@@ -98,6 +98,13 @@ function Dues() {
   });
   const [draftTemplate, setDraftTemplate] = useState<string>(template);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sendStatus, setSendStatus] = useState<Record<string, "success" | "failed">>({});
+  const [confirmSearch, setConfirmSearch] = useState("");
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState<string>("");
+  const [scheduledJobs, setScheduledJobs] = useState<
+    Array<{ id: string; at: string; month: string; count: number }>
+  >([]);
   const pageSize = compact ? 50 : 20;
 
   // Sync presets from server (with localStorage cache fallback).
@@ -292,7 +299,55 @@ function Dues() {
     setSelectedIds(
       restored.size > 0 ? restored : new Set(overdueForMonth.map((r) => r.student.id))
     );
+    setSendStatus({});
+    setConfirmSearch("");
     setBulkOpen(true);
+  };
+
+  const markSent = (studentId: string, url: string) => {
+    const w = window.open(url, "_blank");
+    setSendStatus((prev) => ({
+      ...prev,
+      [studentId]: w ? "success" : "failed",
+    }));
+  };
+
+  const scheduleBulkSend = () => {
+    const selected = overdueForMonth.filter((r) => selectedIds.has(r.student.id));
+    if (selected.length === 0) { toast.info("No students selected"); return; }
+    if (!scheduleAt) { toast.error("Pick a date and time"); return; }
+    const when = new Date(scheduleAt).getTime();
+    const delay = when - Date.now();
+    if (Number.isNaN(when)) { toast.error("Invalid date/time"); return; }
+    if (delay <= 0) { toast.error("Pick a future time"); return; }
+    const jobId = `${Date.now()}`;
+    const monthTxt = monthLabel(monthFilter);
+    const snapshot = selected.map((r) => ({
+      id: r.student.id,
+      name: r.student.name,
+      phone: String(r.student.phone || "").replace(/\D/g, ""),
+      amount: r.unpaidAmount,
+    }));
+    setScheduledJobs((prev) => [
+      ...prev,
+      { id: jobId, at: scheduleAt, month: monthFilter, count: snapshot.length },
+    ]);
+    setTimeout(() => {
+      snapshot.forEach((s, i) => {
+        const msg = renderTemplate(template, {
+          name: s.name, month: monthTxt, amount: formatINR(s.amount),
+        });
+        const url = s.phone
+          ? `https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`
+          : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        setTimeout(() => window.open(url, "_blank"), i * 350);
+      });
+      toast.success(`Scheduled reminder fired for ${snapshot.length} student${snapshot.length === 1 ? "" : "s"}`);
+      setScheduledJobs((prev) => prev.filter((j) => j.id !== jobId));
+    }, delay);
+    toast.success(`Scheduled ${snapshot.length} reminder${snapshot.length === 1 ? "" : "s"} for ${new Date(when).toLocaleString()}`);
+    setScheduleOpen(false);
+    setScheduleAt("");
   };
   const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
     const phone = String(r.student.phone || "").replace(/\D/g, "");
@@ -599,7 +654,7 @@ function Dues() {
               {monthFilter !== "all" ? monthLabel(monthFilter) : "Selected month"} — {overdueForMonth.length} student{overdueForMonth.length === 1 ? "" : "s"} overdue
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Checkbox
                 id="select-all"
@@ -616,10 +671,68 @@ function Dues() {
                 Select all
               </label>
             </div>
-            <Button size="sm" variant="outline" onClick={copySelectedMessages} disabled={selectedIds.size === 0}>
-              <ClipboardCopy className="w-4 h-4 mr-1" /> Copy messages ({selectedIds.size})
-            </Button>
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => { setDraftTemplate(template); setTemplateOpen(true); }}
+                title="Edit the message once — preview updates for all selected students"
+              >
+                <MessageSquareText className="w-4 h-4 mr-1" /> Edit message
+              </Button>
+              <Button size="sm" variant="outline" onClick={copySelectedMessages} disabled={selectedIds.size === 0}>
+                <ClipboardCopy className="w-4 h-4 mr-1" /> Copy ({selectedIds.size})
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setScheduleOpen(true)}
+                disabled={selectedIds.size === 0}
+                title="Schedule WhatsApp reminders for a future date/time"
+              >
+                <CalendarClock className="w-4 h-4 mr-1" /> Schedule
+              </Button>
+            </div>
           </div>
+          {(() => {
+            const sentOk = Object.values(sendStatus).filter((s) => s === "success").length;
+            const sentFail = Object.values(sendStatus).filter((s) => s === "failed").length;
+            const pending = selectedIds.size - sentOk - sentFail;
+            if (selectedIds.size === 0) return null;
+            return (
+              <div className="mb-2 rounded-md border bg-muted/40 px-3 py-2 text-xs flex items-center gap-3 flex-wrap">
+                <span className="font-medium">Send status:</span>
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {sentOk} opened
+                </span>
+                <span className="inline-flex items-center gap-1 text-destructive">
+                  <XCircle className="w-3.5 h-3.5" /> {sentFail} failed
+                </span>
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  {Math.max(0, pending)} pending
+                </span>
+                {(sentOk + sentFail) > 0 && (
+                  <button
+                    className="ml-auto text-[11px] underline text-muted-foreground hover:text-foreground"
+                    onClick={() => setSendStatus({})}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+          {scheduledJobs.length > 0 && (
+            <div className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs">
+              <div className="font-medium text-amber-900 mb-1">Scheduled (active this session)</div>
+              {scheduledJobs.map((j) => (
+                <div key={j.id} className="flex items-center justify-between text-amber-900">
+                  <span>{monthLabel(j.month)} · {j.count} student{j.count === 1 ? "" : "s"}</span>
+                  <span>{new Date(j.at).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="space-y-2">
             {overdueForMonth.map((r) => {
               const phone = String(r.student.phone || "").replace(/\D/g, "");
@@ -653,9 +766,15 @@ function Dues() {
                     size="sm"
                     variant="outline"
                     className="shrink-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                    onClick={() => window.open(url, "_blank")}
+                    onClick={() => markSent(r.student.id, url)}
                   >
-                    <Send className="w-3.5 h-3.5 mr-1" /> Send
+                    {sendStatus[r.student.id] === "success" ? (
+                      <><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Sent</>
+                    ) : sendStatus[r.student.id] === "failed" ? (
+                      <><XCircle className="w-3.5 h-3.5 mr-1" /> Retry</>
+                    ) : (
+                      <><Send className="w-3.5 h-3.5 mr-1" /> Send</>
+                    )}
                   </Button>
                 </div>
               );
@@ -743,9 +862,22 @@ function Dues() {
               Review the exact message for each student. Clicking "Open WhatsApp" launches a new tab per recipient.
             </DialogDescription>
           </DialogHeader>
+          <div className="relative mb-2">
+            <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={confirmSearch}
+              onChange={(e) => setConfirmSearch(e.target.value)}
+              placeholder="Filter selected students by name…"
+              className="pl-8 h-9"
+            />
+          </div>
           <div className="space-y-3">
             {overdueForMonth
               .filter((r) => selectedIds.has(r.student.id))
+              .filter((r) =>
+                !confirmSearch ||
+                r.student.name.toLowerCase().includes(confirmSearch.toLowerCase())
+              )
               .map((r) => {
                 const phone = String(r.student.phone || "").replace(/\D/g, "");
                 const msg = renderTemplate(template, {
@@ -756,11 +888,24 @@ function Dues() {
                 const url = phone
                   ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
                   : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                const st = sendStatus[r.student.id];
                 return (
                   <div key={r.student.id} className="rounded-lg border p-3">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="min-w-0">
-                        <div className="font-medium text-sm truncate">{r.student.name}</div>
+                        <div className="font-medium text-sm truncate flex items-center gap-1.5">
+                          {r.student.name}
+                          {st === "success" && (
+                            <Badge variant="outline" className="border-emerald-300 text-emerald-700 gap-1 px-1.5 py-0">
+                              <CheckCircle2 className="w-3 h-3" /> Opened
+                            </Badge>
+                          )}
+                          {st === "failed" && (
+                            <Badge variant="outline" className="border-destructive/50 text-destructive gap-1 px-1.5 py-0">
+                              <XCircle className="w-3 h-3" /> Failed
+                            </Badge>
+                          )}
+                        </div>
                         <div className="text-xs text-muted-foreground">
                           {phone || "No phone"} · {formatINR(r.unpaidAmount)}
                         </div>
@@ -769,9 +914,10 @@ function Dues() {
                         size="sm"
                         variant="outline"
                         className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                        onClick={() => window.open(url, "_blank")}
+                        onClick={() => markSent(r.student.id, url)}
                       >
-                        <Send className="w-3.5 h-3.5 mr-1" /> Open WhatsApp
+                        <Send className="w-3.5 h-3.5 mr-1" />
+                        {st === "failed" ? "Retry" : st === "success" ? "Reopen" : "Open WhatsApp"}
                       </Button>
                     </div>
                     <div className="whitespace-pre-wrap rounded bg-muted p-2 text-xs">{msg}</div>
@@ -807,7 +953,10 @@ function Dues() {
                     const url = phone
                       ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
                       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-                    setTimeout(() => window.open(url, "_blank"), i * 350);
+                    setTimeout(() => {
+                      const w = window.open(url, "_blank");
+                      setSendStatus((prev) => ({ ...prev, [r.student.id]: w ? "success" : "failed" }));
+                    }, i * 350);
                   });
                   toast.success(`Opening WhatsApp for ${selected.length} student${selected.length === 1 ? "" : "s"}`);
                   setConfirmOpen(false);
@@ -816,6 +965,35 @@ function Dues() {
                 <Send className="w-4 h-4 mr-1" /> Open all
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Schedule WhatsApp Reminders</DialogTitle>
+            <DialogDescription>
+              Pick a date and time. We'll open WhatsApp tabs for the {selectedIds.size} selected student{selectedIds.size === 1 ? "" : "s"} when the time arrives. Keep this tab open until then.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-xs font-medium text-muted-foreground">Send at</label>
+            <Input
+              type="datetime-local"
+              value={scheduleAt}
+              onChange={(e) => setScheduleAt(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button size="sm" variant="ghost" onClick={() => setScheduleOpen(false)}>Cancel</Button>
+            <Button
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={scheduleBulkSend}
+            >
+              <CalendarClock className="w-4 h-4 mr-1" /> Schedule
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
