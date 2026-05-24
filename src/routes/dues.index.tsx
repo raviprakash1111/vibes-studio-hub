@@ -654,7 +654,7 @@ function Dues() {
               {monthFilter !== "all" ? monthLabel(monthFilter) : "Selected month"} — {overdueForMonth.length} student{overdueForMonth.length === 1 ? "" : "s"} overdue
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Checkbox
                 id="select-all"
@@ -671,10 +671,68 @@ function Dues() {
                 Select all
               </label>
             </div>
-            <Button size="sm" variant="outline" onClick={copySelectedMessages} disabled={selectedIds.size === 0}>
-              <ClipboardCopy className="w-4 h-4 mr-1" /> Copy messages ({selectedIds.size})
-            </Button>
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => { setDraftTemplate(template); setTemplateOpen(true); }}
+                title="Edit the message once — preview updates for all selected students"
+              >
+                <MessageSquareText className="w-4 h-4 mr-1" /> Edit message
+              </Button>
+              <Button size="sm" variant="outline" onClick={copySelectedMessages} disabled={selectedIds.size === 0}>
+                <ClipboardCopy className="w-4 h-4 mr-1" /> Copy ({selectedIds.size})
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setScheduleOpen(true)}
+                disabled={selectedIds.size === 0}
+                title="Schedule WhatsApp reminders for a future date/time"
+              >
+                <CalendarClock className="w-4 h-4 mr-1" /> Schedule
+              </Button>
+            </div>
           </div>
+          {(() => {
+            const sentOk = Object.values(sendStatus).filter((s) => s === "success").length;
+            const sentFail = Object.values(sendStatus).filter((s) => s === "failed").length;
+            const pending = selectedIds.size - sentOk - sentFail;
+            if (selectedIds.size === 0) return null;
+            return (
+              <div className="mb-2 rounded-md border bg-muted/40 px-3 py-2 text-xs flex items-center gap-3 flex-wrap">
+                <span className="font-medium">Send status:</span>
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {sentOk} opened
+                </span>
+                <span className="inline-flex items-center gap-1 text-destructive">
+                  <XCircle className="w-3.5 h-3.5" /> {sentFail} failed
+                </span>
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  {Math.max(0, pending)} pending
+                </span>
+                {(sentOk + sentFail) > 0 && (
+                  <button
+                    className="ml-auto text-[11px] underline text-muted-foreground hover:text-foreground"
+                    onClick={() => setSendStatus({})}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+          {scheduledJobs.length > 0 && (
+            <div className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs">
+              <div className="font-medium text-amber-900 mb-1">Scheduled (active this session)</div>
+              {scheduledJobs.map((j) => (
+                <div key={j.id} className="flex items-center justify-between text-amber-900">
+                  <span>{monthLabel(j.month)} · {j.count} student{j.count === 1 ? "" : "s"}</span>
+                  <span>{new Date(j.at).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="space-y-2">
             {overdueForMonth.map((r) => {
               const phone = String(r.student.phone || "").replace(/\D/g, "");
@@ -708,9 +766,15 @@ function Dues() {
                     size="sm"
                     variant="outline"
                     className="shrink-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                    onClick={() => window.open(url, "_blank")}
+                    onClick={() => markSent(r.student.id, url)}
                   >
-                    <Send className="w-3.5 h-3.5 mr-1" /> Send
+                    {sendStatus[r.student.id] === "success" ? (
+                      <><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Sent</>
+                    ) : sendStatus[r.student.id] === "failed" ? (
+                      <><XCircle className="w-3.5 h-3.5 mr-1" /> Retry</>
+                    ) : (
+                      <><Send className="w-3.5 h-3.5 mr-1" /> Send</>
+                    )}
                   </Button>
                 </div>
               );
