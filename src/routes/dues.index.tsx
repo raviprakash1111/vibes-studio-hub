@@ -14,7 +14,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { AlertCircle, Bell, ClipboardCopy, Download, Mail, MessageCircle, MessageSquareText, Plus, RotateCcw, Rows3, Rows4, Save, Search, Send, Trash2 } from "lucide-react";
+import { AlertCircle, Bell, CalendarClock, CheckCircle2, ClipboardCopy, Download, Mail, MessageCircle, MessageSquareText, Plus, RotateCcw, Rows3, Rows4, Save, Search, Send, Trash2, XCircle } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
 import { downloadDuesCSV } from "@/lib/pdf";
@@ -98,6 +98,13 @@ function Dues() {
   });
   const [draftTemplate, setDraftTemplate] = useState<string>(template);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sendStatus, setSendStatus] = useState<Record<string, "success" | "failed">>({});
+  const [confirmSearch, setConfirmSearch] = useState("");
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState<string>("");
+  const [scheduledJobs, setScheduledJobs] = useState<
+    Array<{ id: string; at: string; month: string; count: number }>
+  >([]);
   const pageSize = compact ? 50 : 20;
 
   // Sync presets from server (with localStorage cache fallback).
@@ -292,7 +299,55 @@ function Dues() {
     setSelectedIds(
       restored.size > 0 ? restored : new Set(overdueForMonth.map((r) => r.student.id))
     );
+    setSendStatus({});
+    setConfirmSearch("");
     setBulkOpen(true);
+  };
+
+  const markSent = (studentId: string, url: string) => {
+    const w = window.open(url, "_blank");
+    setSendStatus((prev) => ({
+      ...prev,
+      [studentId]: w ? "success" : "failed",
+    }));
+  };
+
+  const scheduleBulkSend = () => {
+    const selected = overdueForMonth.filter((r) => selectedIds.has(r.student.id));
+    if (selected.length === 0) { toast.info("No students selected"); return; }
+    if (!scheduleAt) { toast.error("Pick a date and time"); return; }
+    const when = new Date(scheduleAt).getTime();
+    const delay = when - Date.now();
+    if (Number.isNaN(when)) { toast.error("Invalid date/time"); return; }
+    if (delay <= 0) { toast.error("Pick a future time"); return; }
+    const jobId = `${Date.now()}`;
+    const monthTxt = monthLabel(monthFilter);
+    const snapshot = selected.map((r) => ({
+      id: r.student.id,
+      name: r.student.name,
+      phone: String(r.student.phone || "").replace(/\D/g, ""),
+      amount: r.unpaidAmount,
+    }));
+    setScheduledJobs((prev) => [
+      ...prev,
+      { id: jobId, at: scheduleAt, month: monthFilter, count: snapshot.length },
+    ]);
+    setTimeout(() => {
+      snapshot.forEach((s, i) => {
+        const msg = renderTemplate(template, {
+          name: s.name, month: monthTxt, amount: formatINR(s.amount),
+        });
+        const url = s.phone
+          ? `https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`
+          : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        setTimeout(() => window.open(url, "_blank"), i * 350);
+      });
+      toast.success(`Scheduled reminder fired for ${snapshot.length} student${snapshot.length === 1 ? "" : "s"}`);
+      setScheduledJobs((prev) => prev.filter((j) => j.id !== jobId));
+    }, delay);
+    toast.success(`Scheduled ${snapshot.length} reminder${snapshot.length === 1 ? "" : "s"} for ${new Date(when).toLocaleString()}`);
+    setScheduleOpen(false);
+    setScheduleAt("");
   };
   const remindOneOnWhatsApp = (r: typeof sortedRows[number]) => {
     const phone = String(r.student.phone || "").replace(/\D/g, "");
