@@ -862,9 +862,22 @@ function Dues() {
               Review the exact message for each student. Clicking "Open WhatsApp" launches a new tab per recipient.
             </DialogDescription>
           </DialogHeader>
+          <div className="relative mb-2">
+            <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={confirmSearch}
+              onChange={(e) => setConfirmSearch(e.target.value)}
+              placeholder="Filter selected students by name…"
+              className="pl-8 h-9"
+            />
+          </div>
           <div className="space-y-3">
             {overdueForMonth
               .filter((r) => selectedIds.has(r.student.id))
+              .filter((r) =>
+                !confirmSearch ||
+                r.student.name.toLowerCase().includes(confirmSearch.toLowerCase())
+              )
               .map((r) => {
                 const phone = String(r.student.phone || "").replace(/\D/g, "");
                 const msg = renderTemplate(template, {
@@ -875,11 +888,24 @@ function Dues() {
                 const url = phone
                   ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
                   : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                const st = sendStatus[r.student.id];
                 return (
                   <div key={r.student.id} className="rounded-lg border p-3">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="min-w-0">
-                        <div className="font-medium text-sm truncate">{r.student.name}</div>
+                        <div className="font-medium text-sm truncate flex items-center gap-1.5">
+                          {r.student.name}
+                          {st === "success" && (
+                            <Badge variant="outline" className="border-emerald-300 text-emerald-700 gap-1 px-1.5 py-0">
+                              <CheckCircle2 className="w-3 h-3" /> Opened
+                            </Badge>
+                          )}
+                          {st === "failed" && (
+                            <Badge variant="outline" className="border-destructive/50 text-destructive gap-1 px-1.5 py-0">
+                              <XCircle className="w-3 h-3" /> Failed
+                            </Badge>
+                          )}
+                        </div>
                         <div className="text-xs text-muted-foreground">
                           {phone || "No phone"} · {formatINR(r.unpaidAmount)}
                         </div>
@@ -888,9 +914,10 @@ function Dues() {
                         size="sm"
                         variant="outline"
                         className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                        onClick={() => window.open(url, "_blank")}
+                        onClick={() => markSent(r.student.id, url)}
                       >
-                        <Send className="w-3.5 h-3.5 mr-1" /> Open WhatsApp
+                        <Send className="w-3.5 h-3.5 mr-1" />
+                        {st === "failed" ? "Retry" : st === "success" ? "Reopen" : "Open WhatsApp"}
                       </Button>
                     </div>
                     <div className="whitespace-pre-wrap rounded bg-muted p-2 text-xs">{msg}</div>
@@ -926,7 +953,10 @@ function Dues() {
                     const url = phone
                       ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
                       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-                    setTimeout(() => window.open(url, "_blank"), i * 350);
+                    setTimeout(() => {
+                      const w = window.open(url, "_blank");
+                      setSendStatus((prev) => ({ ...prev, [r.student.id]: w ? "success" : "failed" }));
+                    }, i * 350);
                   });
                   toast.success(`Opening WhatsApp for ${selected.length} student${selected.length === 1 ? "" : "s"}`);
                   setConfirmOpen(false);
@@ -935,6 +965,35 @@ function Dues() {
                 <Send className="w-4 h-4 mr-1" /> Open all
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Schedule WhatsApp Reminders</DialogTitle>
+            <DialogDescription>
+              Pick a date and time. We'll open WhatsApp tabs for the {selectedIds.size} selected student{selectedIds.size === 1 ? "" : "s"} when the time arrives. Keep this tab open until then.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-xs font-medium text-muted-foreground">Send at</label>
+            <Input
+              type="datetime-local"
+              value={scheduleAt}
+              onChange={(e) => setScheduleAt(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button size="sm" variant="ghost" onClick={() => setScheduleOpen(false)}>Cancel</Button>
+            <Button
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={scheduleBulkSend}
+            >
+              <CalendarClock className="w-4 h-4 mr-1" /> Schedule
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
