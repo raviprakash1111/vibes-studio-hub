@@ -122,6 +122,18 @@ function Dues() {
   >([]);
   const pageSize = compact ? 50 : 20;
 
+  // Restore per-month WhatsApp template when month changes
+  useEffect(() => {
+    if (monthFilter === "all") {
+      const global = (typeof window !== "undefined" && localStorage.getItem(TEMPLATE_KEY)) || DEFAULT_TEMPLATE;
+      setTemplate(global);
+      return;
+    }
+    const perMonth = getTemplateForMonth(monthFilter);
+    const global = (typeof window !== "undefined" && localStorage.getItem(TEMPLATE_KEY)) || DEFAULT_TEMPLATE;
+    setTemplate(perMonth ?? global);
+  }, [monthFilter]);
+
   // Sync presets from server (with localStorage cache fallback).
   useEffect(() => {
     let cancelled = false;
