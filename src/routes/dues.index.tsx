@@ -29,6 +29,21 @@ type DuesPreset = {
 };
 const PRESETS_KEY = "dues-presets-v1";
 const TEMPLATE_KEY = "dues-wa-template-v1";
+const TEMPLATE_BY_MONTH_KEY = "dues-wa-template-by-month-v1";
+type TemplateByMonth = Record<string, string>;
+const loadTemplateByMonth = (): TemplateByMonth => {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(localStorage.getItem(TEMPLATE_BY_MONTH_KEY) || "{}"); } catch { return {}; }
+};
+const saveTemplateByMonth = (map: TemplateByMonth) => {
+  if (typeof window === "undefined") return;
+  try { localStorage.setItem(TEMPLATE_BY_MONTH_KEY, JSON.stringify(map)); } catch {}
+};
+const getTemplateForMonth = (month: string): string | null => {
+  if (month === "all") return null;
+  const map = loadTemplateByMonth();
+  return map[month] ?? null;
+};
 const BULK_SEL_KEY = "dues-bulk-selection-v1";
 type BulkSelectionMap = Record<string, string[]>;
 const loadBulkSelection = (month: string): Set<string> => {
@@ -106,6 +121,18 @@ function Dues() {
     Array<{ id: string; at: string; month: string; count: number }>
   >([]);
   const pageSize = compact ? 50 : 20;
+
+  // Restore per-month WhatsApp template when month changes
+  useEffect(() => {
+    if (monthFilter === "all") {
+      const global = (typeof window !== "undefined" && localStorage.getItem(TEMPLATE_KEY)) || DEFAULT_TEMPLATE;
+      setTemplate(global);
+      return;
+    }
+    const perMonth = getTemplateForMonth(monthFilter);
+    const global = (typeof window !== "undefined" && localStorage.getItem(TEMPLATE_KEY)) || DEFAULT_TEMPLATE;
+    setTemplate(perMonth ?? global);
+  }, [monthFilter]);
 
   // Sync presets from server (with localStorage cache fallback).
   useEffect(() => {
@@ -804,7 +831,10 @@ function Dues() {
           <DialogHeader>
             <DialogTitle>WhatsApp Reminder Template</DialogTitle>
             <DialogDescription>
-              Customize the message sent to students. Use placeholders:{" "}
+              {monthFilter !== "all"
+                ? `Editing template for ${monthLabel(monthFilter)}. Saved per month.`
+                : "Editing default template (used when no month is selected)."}{" "}
+              Placeholders:{" "}
               <code>{"{name}"}</code>, <code>{"{month}"}</code>,{" "}
               <code>{"{amount}"}</code>, <code>{"{studio}"}</code>.
             </DialogDescription>
@@ -842,9 +872,21 @@ function Dues() {
                 onClick={() => {
                   const next = (draftTemplate || "").trim() || DEFAULT_TEMPLATE;
                   setTemplate(next);
-                  try { localStorage.setItem(TEMPLATE_KEY, next); } catch {}
+                  try {
+                    if (monthFilter !== "all") {
+                      const map = loadTemplateByMonth();
+                      map[monthFilter] = next;
+                      saveTemplateByMonth(map);
+                    } else {
+                      localStorage.setItem(TEMPLATE_KEY, next);
+                    }
+                  } catch {}
                   setTemplateOpen(false);
-                  toast.success("Template saved");
+                  toast.success(
+                    monthFilter !== "all"
+                      ? `Template saved for ${monthLabel(monthFilter)}`
+                      : "Default template saved"
+                  );
                 }}
               >
                 Save template
