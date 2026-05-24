@@ -869,9 +869,21 @@ function Dues() {
                 onClick={() => {
                   const next = (draftTemplate || "").trim() || DEFAULT_TEMPLATE;
                   setTemplate(next);
-                  try { localStorage.setItem(TEMPLATE_KEY, next); } catch {}
+                  try {
+                    if (monthFilter !== "all") {
+                      const map = loadTemplateByMonth();
+                      map[monthFilter] = next;
+                      saveTemplateByMonth(map);
+                    } else {
+                      localStorage.setItem(TEMPLATE_KEY, next);
+                    }
+                  } catch {}
                   setTemplateOpen(false);
-                  toast.success("Template saved");
+                  toast.success(
+                    monthFilter !== "all"
+                      ? `Template saved for ${monthLabel(monthFilter)}`
+                      : "Default template saved"
+                  );
                 }}
               >
                 Save template
