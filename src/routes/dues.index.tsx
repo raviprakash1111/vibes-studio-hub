@@ -831,7 +831,10 @@ function Dues() {
           <DialogHeader>
             <DialogTitle>WhatsApp Reminder Template</DialogTitle>
             <DialogDescription>
-              Customize the message sent to students. Use placeholders:{" "}
+              {monthFilter !== "all"
+                ? `Editing template for ${monthLabel(monthFilter)}. Saved per month.`
+                : "Editing default template (used when no month is selected)."}{" "}
+              Placeholders:{" "}
               <code>{"{name}"}</code>, <code>{"{month}"}</code>,{" "}
               <code>{"{amount}"}</code>, <code>{"{studio}"}</code>.
             </DialogDescription>
