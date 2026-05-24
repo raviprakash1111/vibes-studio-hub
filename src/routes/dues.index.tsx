@@ -29,6 +29,21 @@ type DuesPreset = {
 };
 const PRESETS_KEY = "dues-presets-v1";
 const TEMPLATE_KEY = "dues-wa-template-v1";
+const TEMPLATE_BY_MONTH_KEY = "dues-wa-template-by-month-v1";
+type TemplateByMonth = Record<string, string>;
+const loadTemplateByMonth = (): TemplateByMonth => {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(localStorage.getItem(TEMPLATE_BY_MONTH_KEY) || "{}"); } catch { return {}; }
+};
+const saveTemplateByMonth = (map: TemplateByMonth) => {
+  if (typeof window === "undefined") return;
+  try { localStorage.setItem(TEMPLATE_BY_MONTH_KEY, JSON.stringify(map)); } catch {}
+};
+const getTemplateForMonth = (month: string): string | null => {
+  if (month === "all") return null;
+  const map = loadTemplateByMonth();
+  return map[month] ?? null;
+};
 const BULK_SEL_KEY = "dues-bulk-selection-v1";
 type BulkSelectionMap = Record<string, string[]>;
 const loadBulkSelection = (month: string): Set<string> => {
