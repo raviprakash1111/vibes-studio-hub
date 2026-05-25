@@ -904,6 +904,20 @@ function Dues() {
               Review the exact message for each student. Clicking "Open WhatsApp" launches a new tab per recipient.
             </DialogDescription>
           </DialogHeader>
+          {scheduledJobs.filter((j) => j.month === monthFilter).length > 0 && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs space-y-1">
+              <div className="font-medium text-amber-900 flex items-center gap-1.5">
+                <CalendarClock className="w-3.5 h-3.5" /> Scheduled for this month
+              </div>
+              {scheduledJobs
+                .filter((j) => j.month === monthFilter)
+                .map((j) => (
+                  <div key={j.id} className="text-amber-900">
+                    {new Date(j.at).toLocaleString()} · {j.count} recipient{j.count === 1 ? "" : "s"}
+                  </div>
+                ))}
+            </div>
+          )}
           <div className="relative mb-2">
             <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
