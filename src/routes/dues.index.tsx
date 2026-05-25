@@ -127,11 +127,14 @@ function Dues() {
     if (monthFilter === "all") {
       const global = (typeof window !== "undefined" && localStorage.getItem(TEMPLATE_KEY)) || DEFAULT_TEMPLATE;
       setTemplate(global);
+      setDraftTemplate(global);
       return;
     }
     const perMonth = getTemplateForMonth(monthFilter);
     const global = (typeof window !== "undefined" && localStorage.getItem(TEMPLATE_KEY)) || DEFAULT_TEMPLATE;
-    setTemplate(perMonth ?? global);
+    const next = perMonth ?? global;
+    setTemplate(next);
+    setDraftTemplate(next);
   }, [monthFilter]);
 
   // Sync presets from server (with localStorage cache fallback).
