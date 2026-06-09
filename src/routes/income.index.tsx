@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
@@ -28,37 +31,65 @@ function Income() {
     },
   });
 
-  const year = new Date().getFullYear();
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const cm = `${currentYear}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-  const { monthly, byMode, yearTotal } = useMemo(() => {
-    // Last 12 months (rolling)
+  const [year, setYear] = useState<string>(String(currentYear));
+  const [mode, setMode] = useState<string>("all");
+
+  const yearOptions = useMemo(() => {
+    const set = new Set<string>([String(currentYear)]);
+    (bills as any[]).forEach((b) => {
+      const y = (b.payment_date || "").slice(0, 4);
+      if (y) set.add(y);
+    });
+    return Array.from(set).sort().reverse();
+  }, [bills, currentYear]);
+
+  const modeOptions = useMemo(() => {
+    const set = new Set<string>();
+    (bills as any[]).forEach((b) => b.payment_mode && set.add(b.payment_mode));
+    return Array.from(set).sort();
+  }, [bills]);
+
+  const filteredBills = useMemo(
+    () => (bills as any[]).filter((b) => mode === "all" || b.payment_mode === mode),
+    [bills, mode]
+  );
+
+  const { monthly, byMode, yearTotal, billCount, avgPerMonth } = useMemo(() => {
+    // 12 months of the selected year
     const months: { month: string; total: number; label: string }[] = [];
-    const d = new Date();
-    for (let i = 11; i >= 0; i--) {
-      const dt = new Date(d.getFullYear(), d.getMonth() - i, 1);
+    for (let i = 0; i < 12; i++) {
+      const dt = new Date(Number(year), i, 1);
       const m = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
       months.push({ month: m, total: 0, label: dt.toLocaleString("en-US", { month: "short" }) });
     }
     const modeMap = new Map<string, number>();
     let yt = 0;
-    for (const b of bills as any[]) {
-      const ym = (b.payment_date || "").slice(0, 7);
-      const slot = months.find((x) => x.month === ym);
+    let count = 0;
+    for (const b of filteredBills) {
+      const pd: string = b.payment_date || "";
+      if (!pd.startsWith(year)) continue;
+      const slot = months.find((x) => x.month === pd.slice(0, 7));
       if (slot) slot.total += Number(b.amount);
-      if ((b.payment_date || "").startsWith(String(year))) {
-        yt += Number(b.amount);
-        modeMap.set(b.payment_mode, (modeMap.get(b.payment_mode) || 0) + Number(b.amount));
-      }
+      yt += Number(b.amount);
+      count += 1;
+      modeMap.set(b.payment_mode, (modeMap.get(b.payment_mode) || 0) + Number(b.amount));
     }
+    const activeMonths = months.filter((m) => m.total > 0).length || 1;
     return {
       monthly: months,
       byMode: Array.from(modeMap, ([mode, total]) => ({ mode, total })).sort((a, b) => b.total - a.total),
       yearTotal: yt,
+      billCount: count,
+      avgPerMonth: yt / activeMonths,
     };
-  }, [bills, year]);
+  }, [filteredBills, year]);
 
-  const cm = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
   const monthTotal = monthly.find((m) => m.month === cm)?.total ?? 0;
+  const isCurrentYear = year === String(currentYear);
 
   const exportCSV = () =>
     downloadIncomeCSV(
@@ -87,19 +118,51 @@ function Income() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div>
+          <div className="text-xs text-muted-foreground mb-1">Year</div>
+          <Select value={year} onValueChange={setYear}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {yearOptions.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <div className="text-xs text-muted-foreground mb-1">Payment Mode</div>
+          <Select value={mode} onValueChange={setMode}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All modes</SelectItem>
+              {modeOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {isCurrentYear && (
+          <Card className="p-4">
+            <div className="text-xs text-muted-foreground">This Month ({monthLabel(cm)})</div>
+            <div className="text-2xl font-bold mt-2">{formatINR(monthTotal)}</div>
+          </Card>
+        )}
         <Card className="p-4">
-          <div className="text-xs text-muted-foreground">This Month ({monthLabel(cm)})</div>
-          <div className="text-2xl font-bold mt-2">{formatINR(monthTotal)}</div>
+          <div className="text-xs text-muted-foreground">Year Total ({year})</div>
+          <div className="text-2xl font-bold mt-2">{formatINR(yearTotal)}</div>
         </Card>
         <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Year ({year})</div>
-          <div className="text-2xl font-bold mt-2">{formatINR(yearTotal)}</div>
+          <div className="text-xs text-muted-foreground">Bills Collected</div>
+          <div className="text-2xl font-bold mt-2">{billCount}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs text-muted-foreground">Avg / Active Month</div>
+          <div className="text-2xl font-bold mt-2">{formatINR(avgPerMonth)}</div>
         </Card>
       </div>
 
       <Card className="p-4">
-        <h2 className="font-semibold mb-3">Last 12 Months</h2>
+        <h2 className="font-semibold mb-3">Monthly Income — {year}</h2>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthly}>
