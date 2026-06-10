@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { Trash2, Plus } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/expenses/")({
   component: Expenses,
@@ -35,7 +36,7 @@ function Expenses() {
   });
   const [monthFilter, setMonthFilter] = useState<string>("all");
 
-  const { data: expenses = [] } = useQuery({
+  const { data: expenses = [], isLoading } = useQuery({
     queryKey: ["expenses"],
     queryFn: async () => {
       const { data } = await supabase
@@ -153,8 +154,22 @@ function Expenses() {
             <div className="text-sm">Total: <span className="font-bold">{formatINR(total)}</span></div>
           </div>
         </div>
-        {filtered.length === 0 ? (
-          <div className="text-sm text-muted-foreground py-6 text-center">No expenses.</div>
+        {isLoading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="py-8 text-center">
+            <Plus className="w-6 h-6 mx-auto text-muted-foreground mb-2" />
+            <div className="text-sm font-medium">
+              {monthFilter === "all" ? "No expenses yet" : `No expenses in ${monthLabel(monthFilter)}`}
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              Add an expense using the form above.
+            </div>
+          </div>
         ) : (
           <div className="divide-y">
             {filtered.map((e: any) => (

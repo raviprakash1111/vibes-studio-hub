@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/income/")({
 });
 
 function Income() {
-  const { data: bills = [] } = useQuery({
+  const { data: bills = [], isLoading } = useQuery({
     queryKey: ["bills"],
     queryFn: async () => {
       const { data } = await supabase
@@ -142,6 +143,18 @@ function Income() {
         </div>
       </div>
 
+      {isLoading ? (
+        <Card className="p-4 space-y-2">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-9 w-40" />
+          <Skeleton className="h-3 w-32" />
+        </Card>
+      ) : yearTotal === 0 && !isCurrentYear ? (
+        <Card className="p-6 text-center">
+          <div className="text-sm font-medium">No income in {year}</div>
+          <div className="text-xs text-muted-foreground mt-1">Try a different year or add a bill.</div>
+        </Card>
+      ) : (
       <Card
         className="p-4 text-white border-0"
         style={{ background: "var(--gradient-vibes)" }}
@@ -158,7 +171,14 @@ function Income() {
           </div>
         )}
       </Card>
+      )}
 
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+        </div>
+      ) : (
       <div className="grid grid-cols-2 gap-3">
         <Card className="p-3">
           <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Bills</div>
@@ -169,9 +189,18 @@ function Income() {
           <div className="text-xl font-bold mt-1">{formatINR(avgPerMonth)}</div>
         </Card>
       </div>
+      )}
 
       <Card className="p-3 sm:p-4">
         <h2 className="font-semibold mb-2 text-sm sm:text-base">Monthly Income — {year}</h2>
+        {isLoading ? (
+          <Skeleton className="h-56 sm:h-64 w-full" />
+        ) : yearTotal === 0 ? (
+          <div className="h-56 sm:h-64 flex flex-col items-center justify-center text-center px-4">
+            <div className="text-sm font-medium">No income data for {year}</div>
+            <div className="text-xs text-muted-foreground mt-1">Bills paid in this year will appear here.</div>
+          </div>
+        ) : (
         <div className="h-56 sm:h-64 -ml-2">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -183,12 +212,22 @@ function Income() {
             </BarChart>
           </ResponsiveContainer>
         </div>
+        )}
       </Card>
 
       <Card className="p-3 sm:p-4">
         <h2 className="font-semibold mb-2 text-sm sm:text-base">By Payment Mode ({year})</h2>
-        {byMode.length === 0 ? (
-          <div className="text-sm text-muted-foreground py-6 text-center">No payments this year.</div>
+        {isLoading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        ) : byMode.length === 0 ? (
+          <div className="py-8 text-center">
+            <div className="text-sm font-medium">No payments yet</div>
+            <div className="text-xs text-muted-foreground mt-1">Payment mode breakdown will appear here.</div>
+          </div>
         ) : (
           <div className="divide-y">
             {byMode.map((m) => (
