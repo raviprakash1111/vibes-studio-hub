@@ -7,6 +7,7 @@ const navItems = [
   { to: "/bills", label: "Bills" },
   { to: "/dues", label: "Dues" },
   { to: "/income", label: "Income" },
+  { to: "/expenses", label: "Expenses" },
 ];
 
 export function Layout() {
