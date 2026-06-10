@@ -105,33 +105,35 @@ function Income() {
     );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="text-2xl font-bold">Income</h1>
+    <div className="space-y-4 pb-6">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl md:text-2xl font-bold">Income</h1>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={exportCSV}>
-            <Download className="w-4 h-4 mr-1" /> CSV
+          <Button variant="outline" size="sm" className="h-10" onClick={exportCSV}>
+            <Download className="w-4 h-4 sm:mr-1" />
+            <span className="hidden sm:inline">CSV</span>
           </Button>
-          <Button onClick={exportPDF} style={{ background: "var(--gradient-vibes)" }}>
-            <FileText className="w-4 h-4 mr-1" /> PDF
+          <Button size="sm" className="h-10" onClick={exportPDF} style={{ background: "var(--gradient-vibes)" }}>
+            <FileText className="w-4 h-4 sm:mr-1" />
+            <span className="hidden sm:inline">PDF</span>
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <div>
           <div className="text-xs text-muted-foreground mb-1">Year</div>
           <Select value={year} onValueChange={setYear}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-11 text-base"><SelectValue /></SelectTrigger>
             <SelectContent>
               {yearOptions.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div>
-          <div className="text-xs text-muted-foreground mb-1">Payment Mode</div>
+          <div className="text-xs text-muted-foreground mb-1">Mode</div>
           <Select value={mode} onValueChange={setMode}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-11 text-base"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All modes</SelectItem>
               {modeOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
@@ -140,35 +142,42 @@ function Income() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <Card
+        className="p-4 text-white border-0"
+        style={{ background: "var(--gradient-vibes)" }}
+      >
+        <div className="text-xs opacity-90">
+          {isCurrentYear ? `This Month · ${monthLabel(cm)}` : `Year Total · ${year}`}
+        </div>
+        <div className="text-3xl font-bold mt-1 tracking-tight">
+          {formatINR(isCurrentYear ? monthTotal : yearTotal)}
+        </div>
         {isCurrentYear && (
-          <Card className="p-4">
-            <div className="text-xs text-muted-foreground">This Month ({monthLabel(cm)})</div>
-            <div className="text-2xl font-bold mt-2">{formatINR(monthTotal)}</div>
-          </Card>
+          <div className="text-xs opacity-90 mt-2">
+            Year {year}: <span className="font-semibold">{formatINR(yearTotal)}</span>
+          </div>
         )}
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Year Total ({year})</div>
-          <div className="text-2xl font-bold mt-2">{formatINR(yearTotal)}</div>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="p-3">
+          <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Bills</div>
+          <div className="text-xl font-bold mt-1">{billCount}</div>
         </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Bills Collected</div>
-          <div className="text-2xl font-bold mt-2">{billCount}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Avg / Active Month</div>
-          <div className="text-2xl font-bold mt-2">{formatINR(avgPerMonth)}</div>
+        <Card className="p-3">
+          <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Avg / Month</div>
+          <div className="text-xl font-bold mt-1">{formatINR(avgPerMonth)}</div>
         </Card>
       </div>
 
-      <Card className="p-4">
-        <h2 className="font-semibold mb-3">Monthly Income — {year}</h2>
-        <div className="h-64">
+      <Card className="p-3 sm:p-4">
+        <h2 className="font-semibold mb-2 text-sm sm:text-base">Monthly Income — {year}</h2>
+        <div className="h-56 sm:h-64 -ml-2">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={monthly}>
+            <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="label" fontSize={12} />
-              <YAxis fontSize={12} />
+              <XAxis dataKey="label" fontSize={11} interval={0} tickMargin={4} />
+              <YAxis fontSize={11} width={44} tickFormatter={(v) => v >= 1000 ? `${Math.round(v/1000)}k` : v} />
               <Tooltip formatter={(v: any) => formatINR(Number(v))} />
               <Bar dataKey="total" fill="#ff6b35" radius={[6, 6, 0, 0]} />
             </BarChart>
@@ -176,16 +185,16 @@ function Income() {
         </div>
       </Card>
 
-      <Card className="p-4">
-        <h2 className="font-semibold mb-3">By Payment Mode ({year})</h2>
+      <Card className="p-3 sm:p-4">
+        <h2 className="font-semibold mb-2 text-sm sm:text-base">By Payment Mode ({year})</h2>
         {byMode.length === 0 ? (
           <div className="text-sm text-muted-foreground py-6 text-center">No payments this year.</div>
         ) : (
           <div className="divide-y">
             {byMode.map((m) => (
-              <div key={m.mode} className="py-3 flex justify-between">
-                <span>{m.mode}</span>
-                <span className="font-semibold">{formatINR(m.total)}</span>
+              <div key={m.mode} className="py-3 flex justify-between items-center">
+                <span className="text-sm">{m.mode}</span>
+                <span className="font-semibold text-sm">{formatINR(m.total)}</span>
               </div>
             ))}
           </div>
