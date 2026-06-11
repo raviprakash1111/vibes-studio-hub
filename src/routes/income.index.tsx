@@ -32,6 +32,16 @@ function Income() {
     },
   });
 
+  const { data: expenses = [], isLoading: isLoadingExp } = useQuery({
+    queryKey: ["expenses"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("expenses")
+        .select("amount,expense_date,payment_mode");
+      return data ?? [];
+    },
+  });
+
   const now = new Date();
   const currentYear = now.getFullYear();
   const cm = `${currentYear}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -51,8 +61,9 @@ function Income() {
   const modeOptions = useMemo(() => {
     const set = new Set<string>();
     (bills as any[]).forEach((b) => b.payment_mode && set.add(b.payment_mode));
+    (expenses as any[]).forEach((e) => e.payment_mode && set.add(e.payment_mode));
     return Array.from(set).sort();
-  }, [bills]);
+  }, [bills, expenses]);
 
   const filteredBills = useMemo(
     () => (bills as any[]).filter((b) => mode === "all" || b.payment_mode === mode),
@@ -91,6 +102,23 @@ function Income() {
 
   const monthTotal = monthly.find((m) => m.month === cm)?.total ?? 0;
   const isCurrentYear = year === String(currentYear);
+
+  const { monthExpense, yearExpense } = useMemo(() => {
+    let mx = 0, yx = 0;
+    for (const e of expenses as any[]) {
+      if (mode !== "all" && e.payment_mode !== mode) continue;
+      const d: string = e.expense_date || "";
+      if (!d.startsWith(year)) continue;
+      const amt = Number(e.amount) || 0;
+      yx += amt;
+      if (d.slice(0, 7) === cm) mx += amt;
+    }
+    return { monthExpense: mx, yearExpense: yx };
+  }, [expenses, year, mode, cm]);
+
+  const monthNet = monthTotal - monthExpense;
+  const yearNet = yearTotal - yearExpense;
+  const netLoading = isLoading || isLoadingExp;
 
   const exportCSV = () =>
     downloadIncomeCSV(
@@ -191,6 +219,29 @@ function Income() {
       </div>
       )}
 
+      {netLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      ) : (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <NetCard
+          label={`Net This Month · ${monthLabel(cm)}`}
+          income={monthTotal}
+          expense={monthExpense}
+          net={monthNet}
+          dimmed={!isCurrentYear}
+        />
+        <NetCard
+          label={`Net Year · ${year}`}
+          income={yearTotal}
+          expense={yearExpense}
+          net={yearNet}
+        />
+      </div>
+      )}
+
       <Card className="p-3 sm:p-4">
         <h2 className="font-semibold mb-2 text-sm sm:text-base">Monthly Income — {year}</h2>
         {isLoading ? (
@@ -240,5 +291,23 @@ function Income() {
         )}
       </Card>
     </div>
+  );
+}
+
+function NetCard({
+  label, income, expense, net, dimmed,
+}: { label: string; income: number; expense: number; net: number; dimmed?: boolean }) {
+  const positive = net >= 0;
+  return (
+    <Card className={`p-4 ${dimmed ? "opacity-70" : ""}`}>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={`text-2xl font-bold mt-1 ${positive ? "text-emerald-600" : "text-rose-600"}`}>
+        {formatINR(net)}
+      </div>
+      <div className="text-xs text-muted-foreground mt-2 flex justify-between gap-2">
+        <span>Income <span className="font-medium text-foreground">{formatINR(income)}</span></span>
+        <span>Expenses <span className="font-medium text-foreground">{formatINR(expense)}</span></span>
+      </div>
+    </Card>
   );
 }
