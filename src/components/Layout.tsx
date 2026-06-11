@@ -6,6 +6,7 @@ const navItems = [
   { to: "/students", label: "Students" },
   { to: "/bills", label: "Bills" },
   { to: "/dues", label: "Dues" },
+  { to: "/collections", label: "Collections" },
   { to: "/income", label: "Income" },
   { to: "/expenses", label: "Expenses" },
 ];
