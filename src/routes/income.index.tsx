@@ -32,6 +32,16 @@ function Income() {
     },
   });
 
+  const { data: expenses = [], isLoading: isLoadingExp } = useQuery({
+    queryKey: ["expenses"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("expenses")
+        .select("amount,expense_date,payment_mode");
+      return data ?? [];
+    },
+  });
+
   const now = new Date();
   const currentYear = now.getFullYear();
   const cm = `${currentYear}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -51,8 +61,9 @@ function Income() {
   const modeOptions = useMemo(() => {
     const set = new Set<string>();
     (bills as any[]).forEach((b) => b.payment_mode && set.add(b.payment_mode));
+    (expenses as any[]).forEach((e) => e.payment_mode && set.add(e.payment_mode));
     return Array.from(set).sort();
-  }, [bills]);
+  }, [bills, expenses]);
 
   const filteredBills = useMemo(
     () => (bills as any[]).filter((b) => mode === "all" || b.payment_mode === mode),
@@ -91,6 +102,23 @@ function Income() {
 
   const monthTotal = monthly.find((m) => m.month === cm)?.total ?? 0;
   const isCurrentYear = year === String(currentYear);
+
+  const { monthExpense, yearExpense } = useMemo(() => {
+    let mx = 0, yx = 0;
+    for (const e of expenses as any[]) {
+      if (mode !== "all" && e.payment_mode !== mode) continue;
+      const d: string = e.expense_date || "";
+      if (!d.startsWith(year)) continue;
+      const amt = Number(e.amount) || 0;
+      yx += amt;
+      if (d.slice(0, 7) === cm) mx += amt;
+    }
+    return { monthExpense: mx, yearExpense: yx };
+  }, [expenses, year, mode, cm]);
+
+  const monthNet = monthTotal - monthExpense;
+  const yearNet = yearTotal - yearExpense;
+  const netLoading = isLoading || isLoadingExp;
 
   const exportCSV = () =>
     downloadIncomeCSV(
@@ -188,6 +216,29 @@ function Income() {
           <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Avg / Month</div>
           <div className="text-xl font-bold mt-1">{formatINR(avgPerMonth)}</div>
         </Card>
+      </div>
+      )}
+
+      {netLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      ) : (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <NetCard
+          label={`Net This Month · ${monthLabel(cm)}`}
+          income={monthTotal}
+          expense={monthExpense}
+          net={monthNet}
+          dimmed={!isCurrentYear}
+        />
+        <NetCard
+          label={`Net Year · ${year}`}
+          income={yearTotal}
+          expense={yearExpense}
+          net={yearNet}
+        />
       </div>
       )}
 
