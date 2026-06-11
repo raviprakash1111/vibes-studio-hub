@@ -213,3 +213,138 @@ function Expenses() {
     </div>
   );
 }
+
+function CategoryManager() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+
+  const { data: categories = [], isLoading } = useQuery({
+    queryKey: ["expense_categories"],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from("expense_categories")
+        .select("*")
+        .order("name");
+      return data ?? [];
+    },
+  });
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["expense_categories"] });
+  };
+
+  const addMut = useMutation({
+    mutationFn: async () => {
+      const name = newName.trim();
+      if (!name) throw new Error("Enter a name");
+      const { error } = await (supabase as any)
+        .from("expense_categories").insert({ name });
+      if (error) throw error;
+    },
+    onSuccess: () => { setNewName(""); invalidate(); toast.success("Category added"); },
+    onError: (e: any) => toast.error(e.message ?? "Could not add"),
+  });
+
+  const renameMut = useMutation({
+    mutationFn: async ({ id, oldName, name }: { id: string; oldName: string; name: string }) => {
+      const trimmed = name.trim();
+      if (!trimmed) throw new Error("Name required");
+      const { error } = await (supabase as any)
+        .from("expense_categories").update({ name: trimmed }).eq("id", id);
+      if (error) throw error;
+      // Cascade rename existing expenses to the new label
+      if (trimmed !== oldName) {
+        await supabase.from("expenses").update({ category: trimmed }).eq("category", oldName);
+      }
+    },
+    onSuccess: () => {
+      setEditingId(null);
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["expenses"] });
+      toast.success("Renamed");
+    },
+    onError: (e: any) => toast.error(e.message ?? "Could not rename"),
+  });
+
+  const delMut = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await (supabase as any)
+        .from("expense_categories").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { invalidate(); toast.success("Deleted"); },
+    onError: (e: any) => toast.error(e.message ?? "Could not delete"),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="icon" title="Manage categories">
+          <Tags className="w-4 h-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Expense Categories</DialogTitle>
+        </DialogHeader>
+        <div className="flex gap-2">
+          <Input
+            placeholder="New category name"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") addMut.mutate(); }}
+          />
+          <Button onClick={() => addMut.mutate()} disabled={addMut.isPending}>
+            <Plus className="w-4 h-4 mr-1" /> Add
+          </Button>
+        </div>
+        <div className="divide-y max-h-80 overflow-y-auto">
+          {isLoading ? (
+            <Skeleton className="h-10 w-full" />
+          ) : (categories as any[]).length === 0 ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">No categories yet.</div>
+          ) : (
+            (categories as any[]).map((c: any) => (
+              <div key={c.id} className="py-2 flex items-center gap-2">
+                {editingId === c.id ? (
+                  <>
+                    <Input
+                      autoFocus
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") renameMut.mutate({ id: c.id, oldName: c.name, name: editName });
+                        if (e.key === "Escape") setEditingId(null);
+                      }}
+                    />
+                    <Button size="icon" variant="ghost"
+                      onClick={() => renameMut.mutate({ id: c.id, oldName: c.name, name: editName })}>
+                      <Check className="w-4 h-4 text-emerald-600" />
+                    </Button>
+                    <Button size="icon" variant="ghost" onClick={() => setEditingId(null)}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex-1 text-sm">{c.name}</div>
+                    <Button size="icon" variant="ghost"
+                      onClick={() => { setEditingId(c.id); setEditName(c.name); }}>
+                      <Pencil className="w-4 h-4" />
+                    </Button>
+                    <Button size="icon" variant="ghost" onClick={() => delMut.mutate(c.id)}>
+                      <Trash2 className="w-4 h-4 text-destructive" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
