@@ -9,7 +9,6 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Wallet, TrendingUp, AlertCircle } from "lucide-react";
 import { formatINR, monthLabel, currentMonth } from "@/lib/format";
-import { monthsBetween } from "@/lib/dues";
 
 export const Route = createFileRoute("/collections/")({
   component: Collections,
