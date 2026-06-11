@@ -11,16 +11,18 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, Pencil, Tags, Check, X } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/expenses/")({
   component: Expenses,
   head: () => ({ meta: [{ title: "Expenses — VIBES STUDIO" }] }),
 });
 
-const CATEGORIES = ["Rent", "Salary", "Utilities", "Equipment", "Marketing", "Maintenance", "General"];
 const MODES = ["Cash", "UPI", "Bank Transfer", "Card"];
 
 function Expenses() {
@@ -35,6 +37,21 @@ function Expenses() {
     notes: "",
   });
   const [monthFilter, setMonthFilter] = useState<string>("all");
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ["expense_categories"],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from("expense_categories")
+        .select("*")
+        .order("name");
+      return data ?? [];
+    },
+  });
+  const categoryNames = useMemo(
+    () => (categories as any[]).map((c) => c.name),
+    [categories]
+  );
 
   const { data: expenses = [], isLoading } = useQuery({
     queryKey: ["expenses"],
@@ -113,12 +130,17 @@ function Expenses() {
           </div>
           <div>
             <Label>Category</Label>
-            <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <div className="flex gap-2">
+              <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
+                <SelectTrigger className="flex-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(categoryNames.length ? categoryNames : ["General"]).map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <CategoryManager />
+            </div>
           </div>
           <div>
             <Label>Payment Mode</Label>
