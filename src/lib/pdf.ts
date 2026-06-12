@@ -178,6 +178,10 @@ export function downloadBillsPDF(rows: Bill[], filterSummary: string, filename =
 
 export function downloadIncomeCSV(
   monthly: { month: string; total: number }[],
+  ..._args: any[]
+): void;
+export function downloadIncomeCSV(
+  monthly: { month: string; total: number }[],
   byMode: { mode: string; total: number }[],
   yearTotal: number
 ) {
