@@ -268,8 +268,12 @@ function CategoryManager() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newIcon, setNewIcon] = useState("Tag");
+  const [newColor, setNewColor] = useState("slate");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [editIcon, setEditIcon] = useState("Tag");
+  const [editColor, setEditColor] = useState("slate");
 
   const { data: categories = [], isLoading } = useQuery({
     queryKey: ["expense_categories"],
@@ -291,19 +295,19 @@ function CategoryManager() {
       const name = newName.trim();
       if (!name) throw new Error("Enter a name");
       const { error } = await (supabase as any)
-        .from("expense_categories").insert({ name });
+        .from("expense_categories").insert({ name, icon: newIcon, color: newColor });
       if (error) throw error;
     },
-    onSuccess: () => { setNewName(""); invalidate(); toast.success("Category added"); },
+    onSuccess: () => { setNewName(""); setNewIcon("Tag"); setNewColor("slate"); invalidate(); toast.success("Category added"); },
     onError: (e: any) => toast.error(e.message ?? "Could not add"),
   });
 
   const renameMut = useMutation({
-    mutationFn: async ({ id, oldName, name }: { id: string; oldName: string; name: string }) => {
+    mutationFn: async ({ id, oldName, name, icon, color }: { id: string; oldName: string; name: string; icon: string; color: string }) => {
       const trimmed = name.trim();
       if (!trimmed) throw new Error("Name required");
       const { error } = await (supabase as any)
-        .from("expense_categories").update({ name: trimmed }).eq("id", id);
+        .from("expense_categories").update({ name: trimmed, icon, color }).eq("id", id);
       if (error) throw error;
       // Cascade rename existing expenses to the new label
       if (trimmed !== oldName) {
@@ -314,7 +318,7 @@ function CategoryManager() {
       setEditingId(null);
       invalidate();
       qc.invalidateQueries({ queryKey: ["expenses"] });
-      toast.success("Renamed");
+      toast.success("Updated");
     },
     onError: (e: any) => toast.error(e.message ?? "Could not rename"),
   });
@@ -340,16 +344,21 @@ function CategoryManager() {
         <DialogHeader>
           <DialogTitle>Expense Categories</DialogTitle>
         </DialogHeader>
-        <div className="flex gap-2">
-          <Input
-            placeholder="New category name"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") addMut.mutate(); }}
-          />
-          <Button onClick={() => addMut.mutate()} disabled={addMut.isPending}>
-            <Plus className="w-4 h-4 mr-1" /> Add
-          </Button>
+        <div className="space-y-2 border rounded-md p-3">
+          <div className="flex gap-2 items-center">
+            <CategoryBadge category={{ icon: newIcon, color: newColor }} size="md" />
+            <Input
+              placeholder="New category name"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") addMut.mutate(); }}
+            />
+            <Button onClick={() => addMut.mutate()} disabled={addMut.isPending}>
+              <Plus className="w-4 h-4 mr-1" /> Add
+            </Button>
+          </div>
+          <IconPicker value={newIcon} onChange={setNewIcon} />
+          <ColorPicker value={newColor} onChange={setNewColor} />
         </div>
         <div className="divide-y max-h-80 overflow-y-auto">
           {isLoading ? (
@@ -358,37 +367,48 @@ function CategoryManager() {
             <div className="py-6 text-center text-sm text-muted-foreground">No categories yet.</div>
           ) : (
             (categories as any[]).map((c: any) => (
-              <div key={c.id} className="py-2 flex items-center gap-2">
+              <div key={c.id} className="py-2">
                 {editingId === c.id ? (
-                  <>
-                    <Input
-                      autoFocus
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") renameMut.mutate({ id: c.id, oldName: c.name, name: editName });
-                        if (e.key === "Escape") setEditingId(null);
-                      }}
-                    />
-                    <Button size="icon" variant="ghost"
-                      onClick={() => renameMut.mutate({ id: c.id, oldName: c.name, name: editName })}>
-                      <Check className="w-4 h-4 text-emerald-600" />
-                    </Button>
-                    <Button size="icon" variant="ghost" onClick={() => setEditingId(null)}>
-                      <X className="w-4 h-4" />
-                    </Button>
-                  </>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <CategoryBadge category={{ icon: editIcon, color: editColor }} size="md" />
+                      <Input
+                        autoFocus
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") renameMut.mutate({ id: c.id, oldName: c.name, name: editName, icon: editIcon, color: editColor });
+                          if (e.key === "Escape") setEditingId(null);
+                        }}
+                      />
+                      <Button size="icon" variant="ghost"
+                        onClick={() => renameMut.mutate({ id: c.id, oldName: c.name, name: editName, icon: editIcon, color: editColor })}>
+                        <Check className="w-4 h-4 text-emerald-600" />
+                      </Button>
+                      <Button size="icon" variant="ghost" onClick={() => setEditingId(null)}>
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <IconPicker value={editIcon} onChange={setEditIcon} />
+                    <ColorPicker value={editColor} onChange={setEditColor} />
+                  </div>
                 ) : (
-                  <>
+                  <div className="flex items-center gap-2">
+                    <CategoryBadge category={c} size="md" />
                     <div className="flex-1 text-sm">{c.name}</div>
                     <Button size="icon" variant="ghost"
-                      onClick={() => { setEditingId(c.id); setEditName(c.name); }}>
+                      onClick={() => {
+                        setEditingId(c.id);
+                        setEditName(c.name);
+                        setEditIcon(c.icon ?? "Tag");
+                        setEditColor(c.color ?? "slate");
+                      }}>
                       <Pencil className="w-4 h-4" />
                     </Button>
                     <Button size="icon" variant="ghost" onClick={() => delMut.mutate(c.id)}>
                       <Trash2 className="w-4 h-4 text-destructive" />
                     </Button>
-                  </>
+                  </div>
                 )}
               </div>
             ))
@@ -396,5 +416,54 @@ function CategoryManager() {
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {ICON_NAMES.map((name) => {
+        const Icon = ICONS[name];
+        const active = value === name;
+        return (
+          <button
+            key={name}
+            type="button"
+            onClick={() => onChange(name)}
+            className={cn(
+              "w-7 h-7 inline-flex items-center justify-center rounded-md border",
+              active ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted"
+            )}
+            title={name}
+          >
+            <Icon className="w-3.5 h-3.5" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ColorPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {COLOR_NAMES.map((name) => {
+        const c = COLORS[name];
+        const active = value === name;
+        return (
+          <button
+            key={name}
+            type="button"
+            onClick={() => onChange(name)}
+            className={cn(
+              "w-6 h-6 rounded-full border-2",
+              c.dot,
+              active ? "border-foreground" : "border-transparent"
+            )}
+            title={name}
+          />
+        );
+      })}
+    </div>
   );
 }
