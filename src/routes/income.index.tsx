@@ -14,6 +14,7 @@ import {
 import { Download, FileText } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { downloadIncomeCSV, downloadIncomePDF } from "@/lib/pdf";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/income/")({
   component: Income,
@@ -48,6 +49,7 @@ function Income() {
 
   const [year, setYear] = useState<string>(String(currentYear));
   const [mode, setMode] = useState<string>("all");
+  const [view, setView] = useState<"chart" | "table">("chart");
 
   const yearOptions = useMemo(() => {
     const set = new Set<string>([String(currentYear)]);
@@ -119,6 +121,21 @@ function Income() {
   const monthNet = monthTotal - monthExpense;
   const yearNet = yearTotal - yearExpense;
   const netLoading = isLoading || isLoadingExp;
+
+  const monthlyNet = useMemo(() => {
+    const exMap = new Map<string, number>();
+    for (const e of expenses as any[]) {
+      if (mode !== "all" && e.payment_mode !== mode) continue;
+      const d: string = e.expense_date || "";
+      if (!d.startsWith(year)) continue;
+      const k = d.slice(0, 7);
+      exMap.set(k, (exMap.get(k) || 0) + (Number(e.amount) || 0));
+    }
+    return monthly.map((m) => {
+      const exp = exMap.get(m.month) || 0;
+      return { ...m, expense: exp, net: m.total - exp };
+    });
+  }, [monthly, expenses, year, mode]);
 
   const exportCSV = () =>
     downloadIncomeCSV(
@@ -243,15 +260,33 @@ function Income() {
       )}
 
       <Card className="p-3 sm:p-4">
-        <h2 className="font-semibold mb-2 text-sm sm:text-base">Monthly Income — {year}</h2>
-        {isLoading ? (
-          <Skeleton className="h-56 sm:h-64 w-full" />
-        ) : yearTotal === 0 ? (
-          <div className="h-56 sm:h-64 flex flex-col items-center justify-center text-center px-4">
-            <div className="text-sm font-medium">No income data for {year}</div>
-            <div className="text-xs text-muted-foreground mt-1">Bills paid in this year will appear here.</div>
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <h2 className="font-semibold text-sm sm:text-base">Monthly Net — {year}</h2>
+          <div className="inline-flex rounded-md border p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setView("chart")}
+              className={cn("px-2.5 py-1 rounded", view === "chart" ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
+            >
+              Chart
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("table")}
+              className={cn("px-2.5 py-1 rounded", view === "table" ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
+            >
+              Table
+            </button>
           </div>
-        ) : (
+        </div>
+        {netLoading ? (
+          <Skeleton className="h-56 sm:h-64 w-full" />
+        ) : yearTotal === 0 && yearExpense === 0 ? (
+          <div className="h-56 sm:h-64 flex flex-col items-center justify-center text-center px-4">
+            <div className="text-sm font-medium">No data for {year}</div>
+            <div className="text-xs text-muted-foreground mt-1">Bills and expenses for this year will appear here.</div>
+          </div>
+        ) : view === "chart" ? (
         <div className="h-56 sm:h-64 -ml-2">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -263,6 +298,43 @@ function Income() {
             </BarChart>
           </ResponsiveContainer>
         </div>
+        ) : (
+          <div className="overflow-x-auto -mx-3 sm:-mx-4">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground uppercase tracking-wide">
+                <tr className="border-b">
+                  <th className="text-left font-medium px-3 sm:px-4 py-2">Month</th>
+                  <th className="text-right font-medium px-3 sm:px-4 py-2">Income</th>
+                  <th className="text-right font-medium px-3 sm:px-4 py-2">Expenses</th>
+                  <th className="text-right font-medium px-3 sm:px-4 py-2">Net</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthlyNet.map((m) => (
+                  <tr key={m.month} className="border-b last:border-b-0">
+                    <td className="px-3 sm:px-4 py-2 font-medium">{m.label}</td>
+                    <td className="px-3 sm:px-4 py-2 text-right tabular-nums">{formatINR(m.total)}</td>
+                    <td className="px-3 sm:px-4 py-2 text-right tabular-nums">{formatINR(m.expense)}</td>
+                    <td className={cn(
+                      "px-3 sm:px-4 py-2 text-right tabular-nums font-semibold",
+                      m.net > 0 ? "text-emerald-600" : m.net < 0 ? "text-rose-600" : ""
+                    )}>{formatINR(m.net)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t bg-muted/40 font-semibold">
+                  <td className="px-3 sm:px-4 py-2">Total</td>
+                  <td className="px-3 sm:px-4 py-2 text-right tabular-nums">{formatINR(yearTotal)}</td>
+                  <td className="px-3 sm:px-4 py-2 text-right tabular-nums">{formatINR(yearExpense)}</td>
+                  <td className={cn(
+                    "px-3 sm:px-4 py-2 text-right tabular-nums",
+                    yearNet > 0 ? "text-emerald-600" : yearNet < 0 ? "text-rose-600" : ""
+                  )}>{formatINR(yearNet)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         )}
       </Card>
 
