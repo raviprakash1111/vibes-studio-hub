@@ -11,7 +11,12 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Trash2, Plus, Pencil, Tags, Check, X } from "lucide-react";
+import {
+  Trash2, Plus, Pencil, Tags, Check, X,
+  Tag, Home, Wallet, Zap, Wrench, Megaphone, Hammer, Package,
+  Coffee, Car, ShoppingCart, Utensils, Briefcase, Gift, Heart, Book,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { formatINR, monthLabel } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -24,6 +29,43 @@ export const Route = createFileRoute("/expenses/")({
 });
 
 const MODES = ["Cash", "UPI", "Bank Transfer", "Card"];
+
+const ICONS: Record<string, any> = {
+  Tag, Home, Wallet, Zap, Wrench, Megaphone, Hammer, Package,
+  Coffee, Car, ShoppingCart, Utensils, Briefcase, Gift, Heart, Book,
+};
+const ICON_NAMES = Object.keys(ICONS);
+
+const COLORS: Record<string, { bg: string; text: string; dot: string }> = {
+  slate:   { bg: "bg-slate-100",   text: "text-slate-700",   dot: "bg-slate-500" },
+  red:     { bg: "bg-red-100",     text: "text-red-700",     dot: "bg-red-500" },
+  orange:  { bg: "bg-orange-100",  text: "text-orange-700",  dot: "bg-orange-500" },
+  amber:   { bg: "bg-amber-100",   text: "text-amber-700",   dot: "bg-amber-500" },
+  yellow:  { bg: "bg-yellow-100",  text: "text-yellow-700",  dot: "bg-yellow-500" },
+  green:   { bg: "bg-green-100",   text: "text-green-700",   dot: "bg-green-500" },
+  emerald: { bg: "bg-emerald-100", text: "text-emerald-700", dot: "bg-emerald-500" },
+  teal:    { bg: "bg-teal-100",    text: "text-teal-700",    dot: "bg-teal-500" },
+  sky:     { bg: "bg-sky-100",     text: "text-sky-700",     dot: "bg-sky-500" },
+  blue:    { bg: "bg-blue-100",    text: "text-blue-700",    dot: "bg-blue-500" },
+  indigo:  { bg: "bg-indigo-100",  text: "text-indigo-700",  dot: "bg-indigo-500" },
+  violet:  { bg: "bg-violet-100",  text: "text-violet-700",  dot: "bg-violet-500" },
+  purple:  { bg: "bg-purple-100",  text: "text-purple-700",  dot: "bg-purple-500" },
+  pink:    { bg: "bg-pink-100",    text: "text-pink-700",    dot: "bg-pink-500" },
+  rose:    { bg: "bg-rose-100",    text: "text-rose-700",    dot: "bg-rose-500" },
+};
+const COLOR_NAMES = Object.keys(COLORS);
+
+function CategoryBadge({ category, size = "sm" }: { category: any; size?: "sm" | "md" }) {
+  const Icon = ICONS[category?.icon] ?? Tag;
+  const c = COLORS[category?.color] ?? COLORS.slate;
+  const dims = size === "md" ? "w-9 h-9" : "w-7 h-7";
+  const ic = size === "md" ? "w-4 h-4" : "w-3.5 h-3.5";
+  return (
+    <span className={cn("inline-flex items-center justify-center rounded-md", dims, c.bg, c.text)}>
+      <Icon className={ic} />
+    </span>
+  );
+}
 
 function Expenses() {
   const qc = useQueryClient();
@@ -52,6 +94,11 @@ function Expenses() {
     () => (categories as any[]).map((c) => c.name),
     [categories]
   );
+  const categoryMap = useMemo(() => {
+    const m: Record<string, any> = {};
+    (categories as any[]).forEach((c) => { m[c.name] = c; });
+    return m;
+  }, [categories]);
 
   const { data: expenses = [], isLoading } = useQuery({
     queryKey: ["expenses"],
@@ -196,10 +243,13 @@ function Expenses() {
           <div className="divide-y">
             {filtered.map((e: any) => (
               <div key={e.id} className="py-3 flex items-center justify-between gap-3">
-                <div>
-                  <div className="font-medium">{e.category} · {formatINR(Number(e.amount))}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {e.expense_date} · {e.payment_mode}{e.notes ? ` · ${e.notes}` : ""}
+                <div className="flex items-center gap-3 min-w-0">
+                  <CategoryBadge category={categoryMap[e.category]} size="md" />
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{e.category} · {formatINR(Number(e.amount))}</div>
+                    <div className="text-xs text-muted-foreground truncate">
+                      {e.expense_date} · {e.payment_mode}{e.notes ? ` · ${e.notes}` : ""}
+                    </div>
                   </div>
                 </div>
                 <Button variant="ghost" size="icon" onClick={() => delMut.mutate(e.id)}>
