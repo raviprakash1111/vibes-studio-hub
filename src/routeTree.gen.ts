@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StudentsIndexRouteImport } from './routes/students.index'
+import { Route as RemindersIndexRouteImport } from './routes/reminders.index'
 import { Route as IncomeIndexRouteImport } from './routes/income.index'
 import { Route as ExpensesIndexRouteImport } from './routes/expenses.index'
 import { Route as DuesIndexRouteImport } from './routes/dues.index'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const StudentsIndexRoute = StudentsIndexRouteImport.update({
   id: '/students/',
   path: '/students/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersIndexRoute = RemindersIndexRouteImport.update({
+  id: '/reminders/',
+  path: '/reminders/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IncomeIndexRoute = IncomeIndexRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/dues/': typeof DuesIndexRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/income/': typeof IncomeIndexRoute
+  '/reminders/': typeof RemindersIndexRoute
   '/students/': typeof StudentsIndexRoute
   '/bills/$id/edit': typeof BillsIdEditRoute
 }
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/dues': typeof DuesIndexRoute
   '/expenses': typeof ExpensesIndexRoute
   '/income': typeof IncomeIndexRoute
+  '/reminders': typeof RemindersIndexRoute
   '/students': typeof StudentsIndexRoute
   '/bills/$id/edit': typeof BillsIdEditRoute
 }
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/dues/': typeof DuesIndexRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/income/': typeof IncomeIndexRoute
+  '/reminders/': typeof RemindersIndexRoute
   '/students/': typeof StudentsIndexRoute
   '/bills/$id/edit': typeof BillsIdEditRoute
 }
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/dues/'
     | '/expenses/'
     | '/income/'
+    | '/reminders/'
     | '/students/'
     | '/bills/$id/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/dues'
     | '/expenses'
     | '/income'
+    | '/reminders'
     | '/students'
     | '/bills/$id/edit'
   id:
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/dues/'
     | '/expenses/'
     | '/income/'
+    | '/reminders/'
     | '/students/'
     | '/bills/$id/edit'
   fileRoutesById: FileRoutesById
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   DuesIndexRoute: typeof DuesIndexRoute
   ExpensesIndexRoute: typeof ExpensesIndexRoute
   IncomeIndexRoute: typeof IncomeIndexRoute
+  RemindersIndexRoute: typeof RemindersIndexRoute
   StudentsIndexRoute: typeof StudentsIndexRoute
   BillsIdEditRoute: typeof BillsIdEditRoute
 }
@@ -213,6 +226,13 @@ declare module '@tanstack/react-router' {
       path: '/students'
       fullPath: '/students/'
       preLoaderRoute: typeof StudentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders/': {
+      id: '/reminders/'
+      path: '/reminders'
+      fullPath: '/reminders/'
+      preLoaderRoute: typeof RemindersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/income/': {
@@ -307,9 +327,20 @@ const rootRouteChildren: RootRouteChildren = {
   DuesIndexRoute: DuesIndexRoute,
   ExpensesIndexRoute: ExpensesIndexRoute,
   IncomeIndexRoute: IncomeIndexRoute,
+  RemindersIndexRoute: RemindersIndexRoute,
   StudentsIndexRoute: StudentsIndexRoute,
   BillsIdEditRoute: BillsIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
