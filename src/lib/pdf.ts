@@ -176,6 +176,57 @@ export function downloadBillsPDF(rows: Bill[], filterSummary: string, filename =
   doc.save(filename);
 }
 
+export function downloadDuesPDF(
+  rows: {
+    student: { name?: string | null; batch?: string | null; phone?: string | null; monthly_fee?: number };
+    unpaidCount: number;
+    unpaidAmount: number;
+    months: { month: string; paid: boolean }[];
+  }[],
+  filterSummary: string,
+  filename = "vibes-dues-reminders.pdf"
+) {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const w = doc.internal.pageSize.getWidth();
+  doc.setFillColor(232, 67, 147);
+  doc.rect(0, 0, w, 60, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.text("VIBES STUDIO — Unpaid Dues Reminders", w / 2, 38, { align: "center" });
+
+  doc.setTextColor(20, 20, 20);
+  doc.setFontSize(10);
+  doc.text(`Generated: ${new Date().toLocaleDateString()}`, 40, 80);
+  if (filterSummary) doc.text(`Filters: ${filterSummary}`, 40, 96);
+
+  const total = rows.reduce((s, r) => s + r.unpaidAmount, 0);
+  const months = rows.reduce((s, r) => s + r.unpaidCount, 0);
+  doc.setFont("helvetica", "bold");
+  doc.text(
+    `Total Due: ${formatINR(total)}  ·  ${rows.length} students  ·  ${months} unpaid months`,
+    w - 40, 80, { align: "right" }
+  );
+
+  autoTable(doc, {
+    startY: 110,
+    head: [["Student", "Batch", "Phone", "Unpaid", "Amount Due", "Months"]],
+    body: rows.map((r) => [
+      r.student.name || "—",
+      r.student.batch || "—",
+      r.student.phone || "—",
+      String(r.unpaidCount),
+      formatINR(r.unpaidAmount),
+      r.months.filter((m) => !m.paid).map((m) => monthLabel(m.month)).join(", ") || "—",
+    ]),
+    headStyles: { fillColor: [232, 67, 147] },
+    styles: { fontSize: 9, cellPadding: 4 },
+    columnStyles: { 4: { halign: "right" }, 3: { halign: "right" } },
+  });
+
+  doc.save(filename);
+}
+
 export function downloadIncomeCSV(
   monthly: { month: string; total: number }[],
   byMode: { mode: string; total: number }[],
