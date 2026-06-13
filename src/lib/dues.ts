@@ -24,10 +24,26 @@ export type MonthStatus = { month: string; paid: boolean; amount: number };
  * - A month is "paid" if total bills for that bill_month >= monthly_fee (or any bill if fee=0).
  */
 export function computeDues(
-  student: { joining_date: string; status: string; monthly_fee: number },
+  student: {
+    joining_date: string;
+    status: string;
+    monthly_fee: number;
+    families?: { discount_type?: string; discount_value?: number } | null;
+  },
   bills: { bill_month: string; amount: number }[]
 ): { months: MonthStatus[]; unpaidCount: number; unpaidAmount: number } {
-  const fee = Number(student.monthly_fee) || 0;
+  const baseFee = Number(student.monthly_fee) || 0;
+  let fee = baseFee;
+
+  if (student.families) {
+    const { discount_type, discount_value } = student.families;
+    if (discount_type === "percentage" && discount_value) {
+      fee = Math.max(0, baseFee * (1 - Number(discount_value) / 100));
+    } else if (discount_type === "flat" && discount_value) {
+      fee = Math.max(0, baseFee - Number(discount_value));
+    }
+  }
+
   const paidByMonth = new Map<string, number>();
   for (const b of bills) {
     paidByMonth.set(b.bill_month, (paidByMonth.get(b.bill_month) || 0) + Number(b.amount));

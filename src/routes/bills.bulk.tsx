@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,8 @@ import {
 import { ChevronLeft, Search } from "lucide-react";
 import { currentMonth, formatINR } from "@/lib/format";
 import { toast } from "sonner";
+import { useStudents } from "@/hooks/useStudents";
+import { QK } from "@/lib/queryKeys";
 
 export const Route = createFileRoute("/bills/bulk")({
   component: BulkBill,
@@ -23,16 +25,7 @@ function BulkBill() {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
-  const { data: students = [] } = useQuery({
-    queryKey: ["students"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("students")
-        .select("id, name, batch, monthly_fee, status")
-        .order("name");
-      return data ?? [];
-    },
-  });
+  const { data: students = [] } = useStudents();
 
   const [billMonth, setBillMonth] = useState(currentMonth());
   const [amount, setAmount] = useState<number>(0);
@@ -107,8 +100,8 @@ function BulkBill() {
       return rows.length;
     },
     onSuccess: (count) => {
-      qc.invalidateQueries({ queryKey: ["bills"] });
-      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      qc.invalidateQueries({ queryKey: QK.bills });
+      qc.invalidateQueries({ queryKey: QK.dashboardStats });
       toast.success(`${count} bills added`);
       navigate({ to: "/bills" });
     },

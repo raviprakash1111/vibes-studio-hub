@@ -19,6 +19,7 @@ import { formatINR, monthLabel } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
 import { downloadDuesCSV } from "@/lib/pdf";
 import { toast } from "sonner";
+import { getLocal, setLocal } from "@/lib/storage";
 
 type DuesPreset = {
   name: string;
@@ -31,14 +32,10 @@ const PRESETS_KEY = "dues-presets-v1";
 const TEMPLATE_KEY = "dues-wa-template-v1";
 const TEMPLATE_BY_MONTH_KEY = "dues-wa-template-by-month-v1";
 type TemplateByMonth = Record<string, string>;
-const loadTemplateByMonth = (): TemplateByMonth => {
-  if (typeof window === "undefined") return {};
-  try { return JSON.parse(localStorage.getItem(TEMPLATE_BY_MONTH_KEY) || "{}"); } catch { return {}; }
-};
-const saveTemplateByMonth = (map: TemplateByMonth) => {
-  if (typeof window === "undefined") return;
-  try { localStorage.setItem(TEMPLATE_BY_MONTH_KEY, JSON.stringify(map)); } catch {}
-};
+const loadTemplateByMonth = (): TemplateByMonth =>
+  getLocal<TemplateByMonth>(TEMPLATE_BY_MONTH_KEY, {});
+const saveTemplateByMonth = (map: TemplateByMonth) =>
+  setLocal(TEMPLATE_BY_MONTH_KEY, map);
 const getTemplateForMonth = (month: string): string | null => {
   if (month === "all") return null;
   const map = loadTemplateByMonth();
@@ -48,18 +45,14 @@ const BULK_SEL_KEY = "dues-bulk-selection-v1";
 type BulkSelectionMap = Record<string, string[]>;
 const loadBulkSelection = (month: string): Set<string> => {
   if (typeof window === "undefined" || month === "all") return new Set();
-  try {
-    const all: BulkSelectionMap = JSON.parse(localStorage.getItem(BULK_SEL_KEY) || "{}");
-    return new Set(all[month] || []);
-  } catch { return new Set(); }
+  const all = getLocal<BulkSelectionMap>(BULK_SEL_KEY, {});
+  return new Set(all[month] || []);
 };
 const saveBulkSelection = (month: string, ids: Set<string>) => {
   if (typeof window === "undefined" || month === "all") return;
-  try {
-    const all: BulkSelectionMap = JSON.parse(localStorage.getItem(BULK_SEL_KEY) || "{}");
-    all[month] = Array.from(ids);
-    localStorage.setItem(BULK_SEL_KEY, JSON.stringify(all));
-  } catch {}
+  const all = getLocal<BulkSelectionMap>(BULK_SEL_KEY, {});
+  all[month] = Array.from(ids);
+  setLocal(BULK_SEL_KEY, all);
 };
 const DEFAULT_TEMPLATE =
   "Hi {name}, this is a friendly reminder from {studio} regarding fees for {month}. Amount due: {amount}. Please clear at your earliest convenience. Thank you!";
@@ -73,13 +66,8 @@ const renderTemplate = (
     .replace(/\{month\}/g, vars.month)
     .replace(/\{amount\}/g, vars.amount)
     .replace(/\{studio\}/g, vars.studio ?? STUDIO_NAME);
-const cacheLocalPresets = (p: DuesPreset[]) => {
-  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(p)); } catch {}
-};
-const loadCachedPresets = (): DuesPreset[] => {
-  if (typeof window === "undefined") return [];
-  try { return JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]"); } catch { return []; }
-};
+const cacheLocalPresets = (p: DuesPreset[]) => setLocal(PRESETS_KEY, p);
+const loadCachedPresets = (): DuesPreset[] => getLocal<DuesPreset[]>(PRESETS_KEY, []);
 const dbToPreset = (r: any): DuesPreset => ({
   name: r.name,
   q: r.q ?? "",

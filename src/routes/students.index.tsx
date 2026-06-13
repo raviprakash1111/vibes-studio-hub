@@ -1,7 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Receipt, Search } from "lucide-react";
 import { formatINR } from "@/lib/format";
 import { computeDues } from "@/lib/dues";
+import { useStudents } from "@/hooks/useStudents";
+import { useBillsSlim } from "@/hooks/useBills";
 
 export const Route = createFileRoute("/students/")({
   component: StudentsList,
@@ -17,21 +17,8 @@ export const Route = createFileRoute("/students/")({
 
 function StudentsList() {
   const [q, setQ] = useState("");
-  const { data: students = [] } = useQuery({
-    queryKey: ["students"],
-    queryFn: async () => {
-      const { data } = await supabase.from("students").select("*").order("created_at", { ascending: false });
-      return data ?? [];
-    },
-  });
-
-  const { data: bills = [] } = useQuery({
-    queryKey: ["bills"],
-    queryFn: async () => {
-      const { data } = await supabase.from("bills").select("student_id,bill_month,amount");
-      return data ?? [];
-    },
-  });
+  const { data: students = [] } = useStudents();
+  const { data: bills = [] } = useBillsSlim();
 
   const duesByStudent = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computeDues>>();

@@ -19,13 +19,18 @@ export function receiptLink(bill: { id: string }) {
 export function receiptSummary(bill: BillLike) {
   const name = bill.students?.name ?? "Student";
   return (
-    `VIBES STUDIO — Payment Receipt\n` +
+    `💃🕺 VIBES STUDIO — Payment Received!\n\n` +
+    `Dear ${name}, thank you so much for your fee payment. We are incredibly grateful to have you dancing with us! 🙏✨\n\n` +
+    `--- Receipt Details ---\n` +
     `Student: ${name}\n` +
     `Month: ${monthLabel(bill.bill_month)}\n` +
-    `Amount: ${formatINR(Number(bill.amount))}\n` +
+    `Amount Paid: ${formatINR(Number(bill.amount))}\n` +
     `Payment Date: ${bill.payment_date}\n` +
-    `Mode: ${bill.payment_mode}\n` +
-    `Receipt #: ${String(bill.id).slice(0, 8).toUpperCase()}`
+    `Payment Mode: ${bill.payment_mode}\n` +
+    `Receipt ID: ${String(bill.id).slice(0, 8).toUpperCase()}\n` +
+    `---------------------\n\n` +
+    `📍 Location: https://maps.app.goo.gl/KsSVzf8koTTx4d6UA\n` +
+    `📞 Contact: 9490267816`
   );
 }
 

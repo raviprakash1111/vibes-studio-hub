@@ -31,23 +31,21 @@ type Student = {
   notes: string | null;
 };
 
-export function StudentForm({ initial }: { initial?: Student }) {
+export function StudentForm({ initial }: { initial?: Partial<Student> }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [form, setForm] = useState<Student>(
-    initial ?? {
-      name: "",
-      phone: "",
-      age: null,
-      batch: "",
-      joining_date: new Date().toISOString().slice(0, 10),
-      monthly_fee: 0,
-      admission_fee: 0,
-      admission_paid: false,
-      status: "continuing",
-      notes: "",
-    }
-  );
+  const [form, setForm] = useState<Student>(() => ({
+    name: initial?.name ?? "",
+    phone: initial?.phone ?? "",
+    age: initial?.age ?? null,
+    batch: initial?.batch ?? "",
+    joining_date: initial?.joining_date ?? new Date().toISOString().slice(0, 10),
+    monthly_fee: initial?.monthly_fee ?? 0,
+    admission_fee: initial?.admission_fee ?? 0,
+    admission_paid: initial?.admission_paid ?? false,
+    status: initial?.status ?? "continuing",
+    notes: initial?.notes ?? "",
+  }));
 
   const set = <K extends keyof Student>(k: K, v: Student[K]) => setForm((f) => ({ ...f, [k]: v }));
 

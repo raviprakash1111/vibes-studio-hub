@@ -12,6 +12,12 @@ type Bill = {
   students?: { name?: string; batch?: string } | null;
 };
 
+function formatPDFINR(n: number) {
+  const formatted = formatINR(n);
+  const numericPart = formatted.replace(/[^\d,.-]/g, "").trim();
+  return `Rs. ${numericPart}`;
+}
+
 function buildReceiptDoc(bill: Bill, studentName?: string) {
   const doc = new jsPDF({ unit: "pt", format: "a5" });
   const w = doc.internal.pageSize.getWidth();
@@ -55,7 +61,7 @@ function buildReceiptDoc(bill: Bill, studentName?: string) {
   doc.setFontSize(14);
   doc.text("Amount Paid", 30, endY + 28);
   doc.setTextColor(232, 67, 147);
-  doc.text(formatINR(Number(bill.amount)), w - 30, endY + 28, { align: "right" });
+  doc.text(formatPDFINR(Number(bill.amount)), w - 30, endY + 28, { align: "right" });
 
   doc.setTextColor(120);
   doc.setFont("helvetica", "normal");
@@ -157,7 +163,7 @@ export function downloadBillsPDF(rows: Bill[], filterSummary: string, filename =
 
   const total = rows.reduce((s, b) => s + Number(b.amount), 0);
   doc.setFont("helvetica", "bold");
-  doc.text(`Total: ${formatINR(total)}  ·  ${rows.length} bills`, w - 40, 80, { align: "right" });
+  doc.text(`Total: ${formatPDFINR(total)}  ·  ${rows.length} bills`, w - 40, 80, { align: "right" });
 
   autoTable(doc, {
     startY: 110,
@@ -167,7 +173,7 @@ export function downloadBillsPDF(rows: Bill[], filterSummary: string, filename =
       monthLabel(b.bill_month),
       b.payment_date,
       b.payment_mode,
-      formatINR(Number(b.amount)),
+      formatPDFINR(Number(b.amount)),
     ]),
     headStyles: { fillColor: [247, 147, 30] },
     styles: { fontSize: 10 },
@@ -221,19 +227,19 @@ export function downloadIncomePDF(
   doc.setFontSize(11);
   doc.text(`Generated: ${new Date().toLocaleDateString()}`, 40, 84);
   doc.setFont("helvetica", "bold");
-  doc.text(`Year Total: ${formatINR(yearTotal)}`, w - 40, 84, { align: "right" });
+  doc.text(`Year Total: ${formatPDFINR(yearTotal)}`, w - 40, 84, { align: "right" });
 
   autoTable(doc, {
     startY: 100,
     head: [["Month", "Total"]],
-    body: monthly.map((m) => [monthLabel(m.month), formatINR(m.total)]),
+    body: monthly.map((m) => [monthLabel(m.month), formatPDFINR(m.total)]),
     headStyles: { fillColor: [247, 147, 30] },
   });
 
   autoTable(doc, {
     startY: (doc as any).lastAutoTable.finalY + 20,
     head: [["Payment Mode", "Total"]],
-    body: byMode.map((m) => [m.mode, formatINR(m.total)]),
+    body: byMode.map((m) => [m.mode, formatPDFINR(m.total)]),
     headStyles: { fillColor: [108, 92, 231] },
   });
 

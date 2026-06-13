@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useMemo } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +41,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useBills } from "@/hooks/useBills";
+import { supabase } from "@/integrations/supabase/client";
+import { QK } from "@/lib/queryKeys";
 
 export const Route = createFileRoute("/bills/")({
   component: BillsList,
@@ -68,16 +70,7 @@ function BillsList() {
     [previewBill]
   );
 
-  const { data: bills = [] } = useQuery({
-    queryKey: ["bills"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("bills")
-        .select("*, students(name, batch, phone)")
-        .order("payment_date", { ascending: false });
-      return data ?? [];
-    },
-  });
+  const { data: bills = [] } = useBills();
 
   const studentOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -154,8 +147,8 @@ function BillsList() {
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["bills"] });
-      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      qc.invalidateQueries({ queryKey: QK.bills });
+      qc.invalidateQueries({ queryKey: QK.dashboardStats });
       toast.success("Bill deleted");
     },
   });
