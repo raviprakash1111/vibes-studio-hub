@@ -10,7 +10,6 @@ const navItems = [
   { to: "/reminders", label: "Reminders" },
   { to: "/collections", label: "Collections" },
   { to: "/income", label: "Income" },
-<<<<<<< HEAD
   { to: "/enquiries", label: "Enquiries" },
   { to: "/broadcast", label: "Broadcast" },
   { to: "/master-msg", label: "Master Msg" },
@@ -18,9 +17,6 @@ const navItems = [
   { to: "/attendance", label: "Attendance" },
   { to: "/expenses", label: "Expenses" },
   { to: "/trainers", label: "Trainers" },
-=======
-  { to: "/expenses", label: "Expenses" },
->>>>>>> ba526ab65901d2275dc09e76a24ddbac4359a898
 ];
 
 export function Layout() {

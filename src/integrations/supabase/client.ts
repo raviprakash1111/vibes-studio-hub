@@ -85,4 +85,8 @@ export const supabase = {
   from(table: string) {
     return new QueryBuilder(table);
   },
+  auth: {
+    getSession: async () => ({ data: { session: null } }),
+    getClaims: async () => ({ data: {}, error: null })
+  }
 };
