@@ -19,7 +19,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Download, Eye, FileText, Layers, Link as LinkIcon, Mail, MessageCircle, Plus, Rows3, Rows4, Search, Share2, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Layers, Link as LinkIcon, Mail, MessageCircle, Pencil, Plus, Rows3, Rows4, Search, Share2, Trash2 } from "lucide-react";
 import { formatINR, monthLabel } from "@/lib/format";
 import { toast } from "sonner";
 import {
@@ -275,6 +275,16 @@ function BillsList() {
                     onClick={() => setPreviewBill(b)}
                   >
                     <Eye className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    asChild
+                    size={compact ? "sm" : "icon"}
+                    variant="ghost"
+                    title="Edit bill"
+                  >
+                    <Link to="/bills/$id/edit" params={{ id: b.id }}>
+                      <Pencil className="w-4 h-4" />
+                    </Link>
                   </Button>
                   <Button
                     size={compact ? "sm" : "icon"}

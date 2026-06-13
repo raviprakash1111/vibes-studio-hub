@@ -20,9 +20,12 @@ import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StudentsIndexRouteImport } from './routes/students.index'
+import { Route as RemindersIndexRouteImport } from './routes/reminders.index'
 import { Route as IncomeIndexRouteImport } from './routes/income.index'
 import { Route as FamiliesIndexRouteImport } from './routes/families.index'
+import { Route as ExpensesIndexRouteImport } from './routes/expenses.index'
 import { Route as DuesIndexRouteImport } from './routes/dues.index'
+import { Route as CollectionsIndexRouteImport } from './routes/collections.index'
 import { Route as BillsIndexRouteImport } from './routes/bills.index'
 import { Route as StudentsNewRouteImport } from './routes/students.new'
 import { Route as StudentsIdRouteImport } from './routes/students.$id'
@@ -32,6 +35,7 @@ import { Route as FamiliesIdRouteImport } from './routes/families.$id'
 import { Route as BillsNewRouteImport } from './routes/bills.new'
 import { Route as BillsBulkRouteImport } from './routes/bills.bulk'
 import { Route as FamiliesIdInvoicePrintRouteImport } from './routes/families.$id.invoice-print'
+import { Route as BillsIdEditRouteImport } from './routes/bills.$id.edit'
 
 const TrainersRoute = TrainersRouteImport.update({
   id: '/trainers',
@@ -88,6 +92,11 @@ const StudentsIndexRoute = StudentsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => StudentsRoute,
 } as any)
+const RemindersIndexRoute = RemindersIndexRouteImport.update({
+  id: '/reminders/',
+  path: '/reminders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IncomeIndexRoute = IncomeIndexRouteImport.update({
   id: '/income/',
   path: '/income/',
@@ -98,9 +107,19 @@ const FamiliesIndexRoute = FamiliesIndexRouteImport.update({
   path: '/',
   getParentRoute: () => FamiliesRoute,
 } as any)
+const ExpensesIndexRoute = ExpensesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ExpensesRoute,
+} as any)
 const DuesIndexRoute = DuesIndexRouteImport.update({
   id: '/dues/',
   path: '/dues/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectionsIndexRoute = CollectionsIndexRouteImport.update({
+  id: '/collections/',
+  path: '/collections/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillsIndexRoute = BillsIndexRouteImport.update({
@@ -148,6 +167,11 @@ const FamiliesIdInvoicePrintRoute = FamiliesIdInvoicePrintRouteImport.update({
   path: '/invoice-print',
   getParentRoute: () => FamiliesIdRoute,
 } as any)
+const BillsIdEditRoute = BillsIdEditRouteImport.update({
+  id: '/bills/$id/edit',
+  path: '/bills/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -155,7 +179,7 @@ export interface FileRoutesByFullPath {
   '/attendance': typeof AttendanceRoute
   '/broadcast': typeof BroadcastRoute
   '/enquiries': typeof EnquiriesRoute
-  '/expenses': typeof ExpensesRoute
+  '/expenses': typeof ExpensesRouteWithChildren
   '/families': typeof FamiliesRouteWithChildren
   '/master-msg': typeof MasterMsgRoute
   '/students': typeof StudentsRouteWithChildren
@@ -168,10 +192,14 @@ export interface FileRoutesByFullPath {
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills/': typeof BillsIndexRoute
+  '/collections/': typeof CollectionsIndexRoute
   '/dues/': typeof DuesIndexRoute
+  '/expenses/': typeof ExpensesIndexRoute
   '/families/': typeof FamiliesIndexRoute
   '/income/': typeof IncomeIndexRoute
+  '/reminders/': typeof RemindersIndexRoute
   '/students/': typeof StudentsIndexRoute
+  '/bills/$id/edit': typeof BillsIdEditRoute
   '/families/$id/invoice-print': typeof FamiliesIdInvoicePrintRoute
 }
 export interface FileRoutesByTo {
@@ -180,7 +208,6 @@ export interface FileRoutesByTo {
   '/attendance': typeof AttendanceRoute
   '/broadcast': typeof BroadcastRoute
   '/enquiries': typeof EnquiriesRoute
-  '/expenses': typeof ExpensesRoute
   '/master-msg': typeof MasterMsgRoute
   '/trainers': typeof TrainersRoute
   '/bills/bulk': typeof BillsBulkRoute
@@ -191,10 +218,14 @@ export interface FileRoutesByTo {
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills': typeof BillsIndexRoute
+  '/collections': typeof CollectionsIndexRoute
   '/dues': typeof DuesIndexRoute
+  '/expenses': typeof ExpensesIndexRoute
   '/families': typeof FamiliesIndexRoute
   '/income': typeof IncomeIndexRoute
+  '/reminders': typeof RemindersIndexRoute
   '/students': typeof StudentsIndexRoute
+  '/bills/$id/edit': typeof BillsIdEditRoute
   '/families/$id/invoice-print': typeof FamiliesIdInvoicePrintRoute
 }
 export interface FileRoutesById {
@@ -204,7 +235,7 @@ export interface FileRoutesById {
   '/attendance': typeof AttendanceRoute
   '/broadcast': typeof BroadcastRoute
   '/enquiries': typeof EnquiriesRoute
-  '/expenses': typeof ExpensesRoute
+  '/expenses': typeof ExpensesRouteWithChildren
   '/families': typeof FamiliesRouteWithChildren
   '/master-msg': typeof MasterMsgRoute
   '/students': typeof StudentsRouteWithChildren
@@ -217,10 +248,14 @@ export interface FileRoutesById {
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
   '/bills/': typeof BillsIndexRoute
+  '/collections/': typeof CollectionsIndexRoute
   '/dues/': typeof DuesIndexRoute
+  '/expenses/': typeof ExpensesIndexRoute
   '/families/': typeof FamiliesIndexRoute
   '/income/': typeof IncomeIndexRoute
+  '/reminders/': typeof RemindersIndexRoute
   '/students/': typeof StudentsIndexRoute
+  '/bills/$id/edit': typeof BillsIdEditRoute
   '/families/$id/invoice-print': typeof FamiliesIdInvoicePrintRoute
 }
 export interface FileRouteTypes {
@@ -244,10 +279,14 @@ export interface FileRouteTypes {
     | '/students/$id'
     | '/students/new'
     | '/bills/'
+    | '/collections/'
     | '/dues/'
+    | '/expenses/'
     | '/families/'
     | '/income/'
+    | '/reminders/'
     | '/students/'
+    | '/bills/$id/edit'
     | '/families/$id/invoice-print'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -256,7 +295,6 @@ export interface FileRouteTypes {
     | '/attendance'
     | '/broadcast'
     | '/enquiries'
-    | '/expenses'
     | '/master-msg'
     | '/trainers'
     | '/bills/bulk'
@@ -267,10 +305,14 @@ export interface FileRouteTypes {
     | '/students/$id'
     | '/students/new'
     | '/bills'
+    | '/collections'
     | '/dues'
+    | '/expenses'
     | '/families'
     | '/income'
+    | '/reminders'
     | '/students'
+    | '/bills/$id/edit'
     | '/families/$id/invoice-print'
   id:
     | '__root__'
@@ -292,10 +334,14 @@ export interface FileRouteTypes {
     | '/students/$id'
     | '/students/new'
     | '/bills/'
+    | '/collections/'
     | '/dues/'
+    | '/expenses/'
     | '/families/'
     | '/income/'
+    | '/reminders/'
     | '/students/'
+    | '/bills/$id/edit'
     | '/families/$id/invoice-print'
   fileRoutesById: FileRoutesById
 }
@@ -305,7 +351,7 @@ export interface RootRouteChildren {
   AttendanceRoute: typeof AttendanceRoute
   BroadcastRoute: typeof BroadcastRoute
   EnquiriesRoute: typeof EnquiriesRoute
-  ExpensesRoute: typeof ExpensesRoute
+  ExpensesRoute: typeof ExpensesRouteWithChildren
   FamiliesRoute: typeof FamiliesRouteWithChildren
   MasterMsgRoute: typeof MasterMsgRoute
   StudentsRoute: typeof StudentsRouteWithChildren
@@ -315,8 +361,11 @@ export interface RootRouteChildren {
   ReceiptsIdRoute: typeof ReceiptsIdRoute
   ReportCardsIdRoute: typeof ReportCardsIdRoute
   BillsIndexRoute: typeof BillsIndexRoute
+  CollectionsIndexRoute: typeof CollectionsIndexRoute
   DuesIndexRoute: typeof DuesIndexRoute
   IncomeIndexRoute: typeof IncomeIndexRoute
+  RemindersIndexRoute: typeof RemindersIndexRoute
+  BillsIdEditRoute: typeof BillsIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -398,6 +447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudentsIndexRouteImport
       parentRoute: typeof StudentsRoute
     }
+    '/reminders/': {
+      id: '/reminders/'
+      path: '/reminders'
+      fullPath: '/reminders/'
+      preLoaderRoute: typeof RemindersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/income/': {
       id: '/income/'
       path: '/income'
@@ -412,11 +468,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FamiliesIndexRouteImport
       parentRoute: typeof FamiliesRoute
     }
+    '/expenses/': {
+      id: '/expenses/'
+      path: '/'
+      fullPath: '/expenses/'
+      preLoaderRoute: typeof ExpensesIndexRouteImport
+      parentRoute: typeof ExpensesRoute
+    }
     '/dues/': {
       id: '/dues/'
       path: '/dues'
       fullPath: '/dues/'
       preLoaderRoute: typeof DuesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections/': {
+      id: '/collections/'
+      path: '/collections'
+      fullPath: '/collections/'
+      preLoaderRoute: typeof CollectionsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bills/': {
@@ -482,8 +552,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FamiliesIdInvoicePrintRouteImport
       parentRoute: typeof FamiliesIdRoute
     }
+    '/bills/$id/edit': {
+      id: '/bills/$id/edit'
+      path: '/bills/$id/edit'
+      fullPath: '/bills/$id/edit'
+      preLoaderRoute: typeof BillsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
+
+interface ExpensesRouteChildren {
+  ExpensesIndexRoute: typeof ExpensesIndexRoute
+}
+
+const ExpensesRouteChildren: ExpensesRouteChildren = {
+  ExpensesIndexRoute: ExpensesIndexRoute,
+}
+
+const ExpensesRouteWithChildren = ExpensesRoute._addFileChildren(
+  ExpensesRouteChildren,
+)
 
 interface FamiliesIdRouteChildren {
   FamiliesIdInvoicePrintRoute: typeof FamiliesIdInvoicePrintRoute
@@ -533,7 +622,7 @@ const rootRouteChildren: RootRouteChildren = {
   AttendanceRoute: AttendanceRoute,
   BroadcastRoute: BroadcastRoute,
   EnquiriesRoute: EnquiriesRoute,
-  ExpensesRoute: ExpensesRoute,
+  ExpensesRoute: ExpensesRouteWithChildren,
   FamiliesRoute: FamiliesRouteWithChildren,
   MasterMsgRoute: MasterMsgRoute,
   StudentsRoute: StudentsRouteWithChildren,
@@ -543,8 +632,11 @@ const rootRouteChildren: RootRouteChildren = {
   ReceiptsIdRoute: ReceiptsIdRoute,
   ReportCardsIdRoute: ReportCardsIdRoute,
   BillsIndexRoute: BillsIndexRoute,
+  CollectionsIndexRoute: CollectionsIndexRoute,
   DuesIndexRoute: DuesIndexRoute,
   IncomeIndexRoute: IncomeIndexRoute,
+  RemindersIndexRoute: RemindersIndexRoute,
+  BillsIdEditRoute: BillsIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
