@@ -286,6 +286,25 @@ function CategoryManager() {
     },
   });
 
+  const { data: expenseRows = [] } = useQuery({
+    queryKey: ["expenses"],
+    queryFn: async () => {
+      const { data } = await supabase.from("expenses").select("category, amount");
+      return data ?? [];
+    },
+  });
+
+  const usage = useMemo(() => {
+    const m: Record<string, { count: number; total: number }> = {};
+    (expenseRows as any[]).forEach((e) => {
+      const k = e.category ?? "";
+      if (!m[k]) m[k] = { count: 0, total: 0 };
+      m[k].count += 1;
+      m[k].total += Number(e.amount) || 0;
+    });
+    return m;
+  }, [expenseRows]);
+
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["expense_categories"] });
   };
@@ -395,7 +414,12 @@ function CategoryManager() {
                 ) : (
                   <div className="flex items-center gap-2">
                     <CategoryBadge category={c} size="md" />
-                    <div className="flex-1 text-sm">{c.name}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium truncate">{c.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {(usage[c.name]?.count ?? 0)} {(usage[c.name]?.count ?? 0) === 1 ? "expense" : "expenses"} · {formatINR(usage[c.name]?.total ?? 0)}
+                      </div>
+                    </div>
                     <Button size="icon" variant="ghost"
                       onClick={() => {
                         setEditingId(c.id);
