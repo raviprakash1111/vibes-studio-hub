@@ -1,3 +1,5 @@
+// DEPRECATED: This local SQLite implementation has been replaced with Firebase Firestore.
+// It is kept for historical reference and local data migration scripts.
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import crypto from "node:crypto";
