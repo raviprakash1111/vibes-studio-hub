@@ -4,7 +4,8 @@ import path from "path";
 
 async function generate() {
   console.log("Generating index.html...");
-  const request = new Request("http://localhost/");
+  const baseUrl = process.env.GITHUB_PAGES ? '/vibes-studio-hub/' : '/';
+  const request = new Request("http://localhost" + baseUrl);
   const response = await server.fetch(request, {}, {});
   const html = await response.text();
   
