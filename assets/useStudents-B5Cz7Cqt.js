@@ -1,0 +1,1 @@
+import{u as t}from"./useQuery-CQ_5m91w.js";import{s}from"./index-EclVMJnD.js";import{Q as u}from"./queryKeys--uUK8Sk4.js";function m(){return t({queryKey:u.students,queryFn:async()=>{const{data:r,error:e}=await s.from("students").select("*").order("name");if(e)throw e;return r??[]},staleTime:3e4})}export{m as u};

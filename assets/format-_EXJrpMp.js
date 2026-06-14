@@ -1,0 +1,1 @@
+const e=t=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(t||0),a=t=>{const[n,r]=t.split("-").map(Number);return!n||!r?t:new Date(n,r-1,1).toLocaleString("en-US",{month:"long",year:"numeric"})},o=()=>{const t=new Date;return`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}`};export{o as c,e as f,a as m};
