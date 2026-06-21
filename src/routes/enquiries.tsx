@@ -406,6 +406,31 @@ function Enquiries() {
       toast.error("Name is required");
       return;
     }
+
+    const cleanPhone = (formState.phone || "").replace(/\D/g, "");
+    const cleanEmail = (formState.email || "").trim().toLowerCase();
+    const cleanName = (formState.name || "").trim().toLowerCase();
+
+    // Check for duplicates
+    const isDuplicate = enquiries.some((enq: Enquiry) => {
+      if (editingEnquiry && enq.id === editingEnquiry.id) return false;
+
+      const enqPhone = (enq.phone || "").replace(/\D/g, "");
+      const enqEmail = (enq.email || "").trim().toLowerCase();
+      const enqName = (enq.name || "").trim().toLowerCase();
+
+      if (cleanPhone && cleanPhone.length >= 8 && enqPhone === cleanPhone) return true;
+      if (cleanEmail && enqEmail === cleanEmail) return true;
+      if (!cleanPhone && !cleanEmail && cleanName && enqName === cleanName) return true;
+
+      return false;
+    });
+
+    if (isDuplicate) {
+      toast.error("A contact with this phone number, email, or exact name already exists.");
+      return;
+    }
+
     saveMutation.mutate(formState);
   };
 
@@ -1151,7 +1176,51 @@ function Enquiries() {
                         source: (p.source as any) || "Other",
                         status: "new" as const
                       }));
-                    importMutation.mutate(selected);
+
+                    const seenPhones = new Set();
+                    const seenEmails = new Set();
+
+                    const nonDuplicates = selected.filter(newEnq => {
+                      const cleanPhone = (newEnq.phone || "").replace(/\D/g, "");
+                      const cleanEmail = (newEnq.email || "").trim().toLowerCase();
+                      const cleanName = (newEnq.name || "").trim().toLowerCase();
+                      
+                      if (cleanPhone && cleanPhone.length >= 8) {
+                        if (seenPhones.has(cleanPhone)) return false;
+                        seenPhones.add(cleanPhone);
+                      }
+                      if (cleanEmail) {
+                        if (seenEmails.has(cleanEmail)) return false;
+                        seenEmails.add(cleanEmail);
+                      }
+
+                      const exists = enquiries.some((enq: Enquiry) => {
+                        const enqPhone = (enq.phone || "").replace(/\D/g, "");
+                        const enqEmail = (enq.email || "").trim().toLowerCase();
+                        const enqName = (enq.name || "").trim().toLowerCase();
+                        
+                        if (cleanPhone && cleanPhone.length >= 8 && enqPhone === cleanPhone) return true;
+                        if (cleanEmail && enqEmail === cleanEmail) return true;
+                        if (!cleanPhone && !cleanEmail && cleanName && enqName === cleanName) return true;
+                        
+                        return false;
+                      });
+                      
+                      return !exists;
+                    });
+
+                    if (nonDuplicates.length === 0 && selected.length > 0) {
+                      toast.error("All selected contacts already exist in your enquiries.");
+                      return;
+                    }
+                    
+                    if (nonDuplicates.length < selected.length) {
+                      toast.info(`Skipped ${selected.length - nonDuplicates.length} duplicate contacts.`);
+                    }
+
+                    if (nonDuplicates.length > 0) {
+                      importMutation.mutate(nonDuplicates);
+                    }
                   }}
                 >
                   {importMutation.isPending ? "Importing..." : `Import ${importPreview.filter(p => p.checked).length} Contact(s)`}
