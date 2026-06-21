@@ -45,7 +45,13 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getLocalString, setLocalString } from "@/lib/storage";
+import { getLocalString, setLocalString, getLocal, setLocal } from "@/lib/storage";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/enquiries")({
   component: Enquiries,
@@ -65,14 +71,20 @@ type Enquiry = {
   updated_at?: string;
 };
 
-const DEFAULT_WA_TEMPLATE =
-  "Dear Sir/Mam, thanks for reaching out to VIBES STUDIO. We received your enquiry about '{message}'.\n\n" +
-  "💃🕺 We offer 2 Free Demo Classes!\n\n" +
-  "📍 Location: https://maps.app.goo.gl/KsSVzf8koTTx4d6UA\n" +
-  "📞 Contact: 9490267816\n\n" +
-  "How can we help you today?";
+const DEFAULT_WA_TEMPLATES = [
+  {
+    id: "default-1",
+    name: "General Enquiry",
+    text: "Dear Sir/Mam, thanks for reaching out to VIBES STUDIO. We received your enquiry about '{message}'.\n\n💃🕺 We offer 2 Free Demo Classes!\n\n📍 Location: https://maps.app.goo.gl/KsSVzf8koTTx4d6UA\n📞 Contact: 9490267816\n\nHow can we help you today?"
+  },
+  {
+    id: "default-2",
+    name: "Demo Class Follow-up",
+    text: "Hi {name},\n\nHope you enjoyed your Free Demo Class at VIBES STUDIO! Let us know if you have any questions about the timings or fees.\n\nLooking forward to having you join us!"
+  }
+];
 
-const WA_TEMPLATE_KEY = "enquiries-wa-template-v3";
+const WA_TEMPLATES_KEY = "enquiries-wa-templates-v4";
 
 function Enquiries() {
   const qc = useQueryClient();
@@ -122,10 +134,16 @@ function Enquiries() {
 
   // WhatsApp Template Dialog State
   const [templateOpen, setTemplateOpen] = useState(false);
-  const [waTemplate, setWaTemplate] = useState(() =>
-    getLocalString(WA_TEMPLATE_KEY, DEFAULT_WA_TEMPLATE)
-  );
-  const [tempTemplate, setTempTemplate] = useState(waTemplate);
+  const [waTemplates, setWaTemplates] = useState<{id: string, name: string, text: string}[]>(() => {
+    // Attempt to migrate old template if it exists
+    const oldTemplate = getLocalString("enquiries-wa-template-v3", "");
+    const defaults = oldTemplate && oldTemplate !== DEFAULT_WA_TEMPLATES[0].text 
+      ? [{ id: "migrated", name: "My Template", text: oldTemplate }, ...DEFAULT_WA_TEMPLATES.slice(1)]
+      : DEFAULT_WA_TEMPLATES;
+      
+    return getLocal<{id: string, name: string, text: string}[]>(WA_TEMPLATES_KEY, defaults);
+  });
+  const [editingTemplates, setEditingTemplates] = useState(waTemplates);
 
   // Import State
   const [importOpen, setImportOpen] = useState(false);
@@ -370,11 +388,17 @@ function Enquiries() {
   };
 
   // Save WhatsApp Template
-  const handleSaveTemplate = () => {
-    localStorage.setItem(WA_TEMPLATE_KEY, tempTemplate);
-    setWaTemplate(tempTemplate);
+  const handleSaveTemplates = () => {
+    // Validate empty
+    const valid = editingTemplates.filter(t => t.name.trim() && t.text.trim());
+    if (valid.length === 0) {
+      toast.error("Please add at least one valid template.");
+      return;
+    }
+    setLocal(WA_TEMPLATES_KEY, valid);
+    setWaTemplates(valid);
     setTemplateOpen(false);
-    toast.success("WhatsApp template saved");
+    toast.success("WhatsApp templates saved");
   };
 
   // Open Add Dialog
@@ -442,13 +466,13 @@ function Enquiries() {
   };
 
   // WhatsApp Auto Message Trigger
-  const handleWhatsAppClick = (enq: Enquiry) => {
+  const handleWhatsAppClick = (enq: Enquiry, templateText: string) => {
     const rawPhone = String(enq.phone || "").replace(/\D/g, "");
     if (!rawPhone) {
       toast.error("Phone number is required to send WhatsApp message");
       return;
     }
-    const message = waTemplate
+    const message = templateText
       .replace(/{name}/g, enq.name)
       .replace(/{message}/g, enq.message || "general enquiry");
 
@@ -581,8 +605,8 @@ function Enquiries() {
           <p className="opacity-90 mt-1">Manage prospective contacts, follow up via WhatsApp, and grow your studio.</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button variant="secondary" onClick={() => { setTempTemplate(waTemplate); setTemplateOpen(true); }}>
-            <MessageSquareText className="w-4 h-4 mr-1.5" /> WA Template
+          <Button variant="secondary" onClick={() => { setEditingTemplates(waTemplates); setTemplateOpen(true); }}>
+            <MessageSquareText className="w-4 h-4 mr-1.5" /> WA Templates
           </Button>
           <Button variant="secondary" onClick={() => { setImportOpen(true); setImportPreview([]); setRawPasteText(""); }}>
             <Upload className="w-4 h-4 mr-1.5" /> Import Leads
@@ -789,16 +813,40 @@ function Enquiries() {
 
                   {/* Actions Buttons */}
                   <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
-                      title="Send WhatsApp Message"
-                      onClick={() => handleWhatsAppClick(enq)}
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span className="ml-1.5 hidden md:inline">WhatsApp</span>
-                    </Button>
+                    {waTemplates.length === 1 ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                        title="Send WhatsApp Message"
+                        onClick={() => handleWhatsAppClick(enq, waTemplates[0].text)}
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span className="ml-1.5 hidden md:inline">WhatsApp</span>
+                      </Button>
+                    ) : (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                            title="Send WhatsApp Message"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            <span className="ml-1.5 hidden md:inline">WhatsApp</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">Select Template</div>
+                          {waTemplates.map(t => (
+                            <DropdownMenuItem key={t.id} onClick={() => handleWhatsAppClick(enq, t.text)} className="cursor-pointer">
+                              {t.name}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
 
                     {!matchedStudent && (
                       <Button
@@ -965,47 +1013,81 @@ function Enquiries() {
 
       {/* WhatsApp Template Dialog */}
       <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Settings className="w-5 h-5 text-emerald-600" /> WhatsApp Template Settings
+              <Settings className="w-5 h-5 text-emerald-600" /> WhatsApp Templates
             </DialogTitle>
             <DialogDescription>
-              Configure the auto-message template used when clicking the WhatsApp button next to a contact.
+              Configure auto-message templates for quick responses.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="template-input">Message Template</Label>
-              <Textarea
-                id="template-input"
-                value={tempTemplate}
-                onChange={(e) => setTempTemplate(e.target.value)}
-                rows={4}
-              />
-              <p className="text-xs text-muted-foreground">
-                Use <code className="bg-muted px-1 py-0.5 rounded">{`{name}`}</code> for the contact's name, and{" "}
-                <code className="bg-muted px-1 py-0.5 rounded">{`{message}`}</code> for the enquiry details.
-              </p>
-            </div>
+          <div className="space-y-4 pt-2 max-h-[60vh] overflow-y-auto pr-2">
+            {editingTemplates.map((t, idx) => (
+              <Card key={t.id} className="p-3 border-emerald-100 bg-emerald-50/10 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Input 
+                    value={t.name} 
+                    onChange={(e) => {
+                      const updated = [...editingTemplates];
+                      updated[idx].name = e.target.value;
+                      setEditingTemplates(updated);
+                    }}
+                    placeholder="Template Name (e.g. Follow Up)"
+                    className="h-8 font-semibold text-emerald-900 border-emerald-200 w-full md:w-1/2"
+                  />
+                  {editingTemplates.length > 1 && (
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-8 w-8 text-destructive hover:bg-destructive/10 shrink-0"
+                      onClick={() => {
+                        const updated = editingTemplates.filter(item => item.id !== t.id);
+                        setEditingTemplates(updated);
+                      }}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
+                <Textarea
+                  value={t.text}
+                  onChange={(e) => {
+                    const updated = [...editingTemplates];
+                    updated[idx].text = e.target.value;
+                    setEditingTemplates(updated);
+                  }}
+                  rows={3}
+                  className="text-sm"
+                  placeholder="Template content here..."
+                />
+              </Card>
+            ))}
+            
+            <Button 
+              variant="outline" 
+              className="w-full border-dashed border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+              onClick={() => {
+                setEditingTemplates([...editingTemplates, {
+                  id: "tpl-" + Date.now(),
+                  name: "New Template",
+                  text: "Hi {name}, "
+                }]);
+              }}
+            >
+              <Plus className="w-4 h-4 mr-2" /> Add Another Template
+            </Button>
+            
+            <p className="text-xs text-muted-foreground px-1">
+              Variables: <code className="bg-muted px-1 py-0.5 rounded">{`{name}`}</code> and <code className="bg-muted px-1 py-0.5 rounded">{`{message}`}</code>
+            </p>
 
-            <Card className="p-3 bg-emerald-50/30 border-emerald-100 space-y-2">
-              <div className="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
-                <MessageSquareText className="w-3.5 h-3.5" /> Sample Preview
-              </div>
-              <p className="text-xs text-emerald-900/80 italic leading-relaxed">
-                "{tempTemplate
-                  .replace(/{name}/g, "Rahul")
-                  .replace(/{message}/g, "Hip Hop fees details")}"
-              </p>
-            </Card>
-
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-2 border-t mt-4">
               <Button variant="outline" onClick={() => setTemplateOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleSaveTemplate} className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                Save Template
+              <Button onClick={handleSaveTemplates} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                Save Templates
               </Button>
             </div>
           </div>
